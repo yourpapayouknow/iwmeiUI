@@ -11,6 +11,8 @@
 
 ## 同机对测
 
+### 平面版的历史结果
+
 Windows 11 26200 x64，Intel Core i5-12490F，175% 显示缩放，三组均为 1080 × 620 DIP 客户区。C# 基线使用 .NET 10 JIT、Windows App SDK 2.7.0 和 WinUI 3 Release x64。基线使用功能相当的导航、卡片、按钮、输入框、开关、复选框和状态反馈。
 
 | 指标 | iwmeiUI 旧版 | iwmeiUI 新版 | C# WinUI 3 |
@@ -28,13 +30,27 @@ Windows 11 26200 x64，Intel Core i5-12490F，175% 显示缩放，三组均为 1
 
 结果适用于这台机器、此展示场景和上述 C# 基线配置。C++ Release 构建、CTest 交互检查、设计 lint 以及默认与最小尺寸的渲染检查均通过。生产程序继续使用静态 Core UI 和 C++ 事件路径。WinUI 3 工程仅用于对测。
 
+### 质感版复测
+
+同一台机器，200% 显示缩放，客户区仍为 1080 × 620 DIP。三组各预热一次，再交错运行各 15 次。使用 Win32 `PrintWindow` 捕获目标客户区识别首帧特征色和提醒反馈，计时包含捕获开销。旧表采用桌面像素取样，两张表各自比较组内数据。 [PrintWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-printwindow)
+
+| 指标 | iwmeiUI 平面版 | iwmeiUI 质感版 | C# WinUI 3 |
+| --- | ---: | ---: | ---: |
+| 首帧中位数 | 207.23 ms | 206.02 ms | 439.39 ms |
+| 首帧 P95 | 210.31 ms | 256.19 ms | 491.80 ms |
+| 空闲私有提交中位数 | 52.44 MiB | 58.23 MiB | 91.38 MiB |
+| 空闲私有工作集中位数 | 11.52 MiB | 11.86 MiB | 33.59 MiB |
+| 点击提醒至画面反馈 P95 | 52.12 ms | 51.98 ms | — |
+
+质感版对 C# WinUI 3 基线的首帧中位数低 53.1%，空闲私有提交少 36.3%。对平面版，首帧中位数和提醒 P95 接近，首帧 P95 多 45.88 ms，空闲私有提交多 5.79 MiB。
+
 ## 复跑
 
-在 Windows App Runtime 2.7 和 .NET 10 SDK 可用的机器上，从项目根目录在 PowerShell 7 运行以下命令。准备提交 `64a70c8` 的 Release 可执行文件作为旧版，当前源码按 [Windows 构建说明](windows.md) 生成新版。运行时让测试窗口留在同一显示器前台。
+在 Windows App Runtime 2.7 和 .NET 10 SDK 可用的机器上，从项目根目录在 PowerShell 7 运行以下命令。准备提交 `8bba80e` 的 Release 可执行文件作为平面版，当前源码按 [Windows 构建说明](windows.md) 生成质感版。运行时让测试窗口留在同一显示器。
 
 ```powershell
 dotnet.exe build benchmarks/WinUI3/WinUI3Bench.csproj -c Release --artifacts-path build/perf/dotnet
-pwsh.exe -NoProfile -File benchmarks/measure.ps1 -Before build/perf/iwmeiui-before.exe -Runs 15 -Output build/perf/results-final.json
+pwsh.exe -NoProfile -File benchmarks/measure.ps1 -Before build/perf/iwmeiui-polished-flat.exe -Runs 15 -Output build/perf/results-depth.json
 ```
 
 原始样本输出包含窗口尺寸、DPI、进程内存和提醒延迟。对照工程采用微软公开的非打包样例配置。 [WinUI 3 非打包样例](https://github.com/microsoft/winappCli/tree/main/samples/winui-unpackaged-app)
