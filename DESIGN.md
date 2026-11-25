@@ -47,7 +47,7 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
     padding: "{spacing.card}"
-  card-lip:
+  card-outline:
     backgroundColor: "{colors.line}"
     height: 1px
   caption:
@@ -114,7 +114,9 @@ iwmeiUI 为使用 Core UI 的 Windows 桌面应用提供可复用的主题和控
 
 ## Elevation & Depth
 
-卡片和按钮用 1 DIP 描边及 1 DIP 下缘区分表面。按下时收起下缘。输入框使用内凹色差和独立焦点描边。
+纸白卡片有 1 DIP 暖灰描边和 1.5 DIP 内侧亮顶缘。卡片下方叠放两块实色透明投影，远层下移 4 DIP 并外扩 3 DIP，近层下移 2 DIP 并外扩 1 DIP。近强远弱的层次参考 Lilt。 [Lilt 阴影](https://github.com/shrenixcodes/Lilt/blob/main/ui/island.slint#L11-L32) · [Lilt 边缘高光](https://github.com/shrenixcodes/Lilt/blob/main/ui/components/glass.slint)
+
+胶囊按钮用 1.5 DIP 下缘。按下时下移 1 DIP 并收起下缘。输入框继续使用暖象牙白凹槽色与独立焦点描边。 [KoDogMusic 胶囊按钮](https://github.com/yourpapayouknow/KoDogMusic/blob/main/apps/desktop/ui/app-window.slint#L31-L68)
 
 ## Shapes
 

@@ -5,8 +5,8 @@ namespace iwmeiui {
 namespace {
 
 // 将品牌色转换为原生绘制样式所用的颜色。
-D2D1_COLOR_F d2d(UiColor color) {
-    return {color.r, color.g, color.b, color.a};
+D2D1_COLOR_F d2d(UiColor color, float opacity = 1.0f) {
+    return {color.r, color.g, color.b, color.a * opacity};
 }
 
 // 将品牌色转换为系统标题栏颜色。
@@ -15,13 +15,14 @@ COLORREF winclr(UiColor color) {
 }
 
 // 设置 Core UI 控件的圆角、描边与下缘。
-void surf(UiWidget handle, UiColor fill, float radius, UiColor border = {}, UiColor lip = {}) {
+ui::Widget& surf(UiWidget handle, UiColor fill, float radius, UiColor border = {}, UiColor lip = {}) {
     ui::Widget& widget = *ui::GetContext().handles.LookupRaw(handle);
     widget.bgColor = d2d(fill);
     widget.css.borderRadius = radius;
     widget.css.hasBorderColor = border.a > 0;
     widget.css.borderColor = d2d(border);
     widget.boxShadow = {0, 1, 0, 0, d2d(lip), lip.a > 0};
+    return widget;
 }
 
 // 设置开关和复选框的共享样式。
@@ -68,7 +69,13 @@ void enbl(UiWidget widget, bool enabled) {
 // 创建带内边距的纸白卡片。
 UiWidget crd() {
     const UiWidget widget = ui_vbox();
-    surf(widget, palette::paper, 16, palette::line, palette::line);
+    auto& card = surf(widget, palette::paper, 16, palette::line);
+    // 设置近远投影和内侧亮顶缘。
+    card.boxShadows = {
+        {0, 4, 0, 3, d2d(palette::ink, 0.04f), false},
+        {0, 2, 0, 1, d2d(palette::ink, 0.10f), false},
+        {0, 1.5f, 0, 0, d2d(palette::rgb(0xFFFFFF), 0.80f), true},
+    };
     ui_widget_set_padding_uniform(widget, 24);
     ui_widget_set_gap(widget, 16);
     return widget;
@@ -78,13 +85,14 @@ UiWidget crd() {
 UiWidget bttn(const wchar_t* text, bool primary) {
     const UiWidget widget = ui_button(text);
     const UiColor edge = primary ? palette::cyanInk : palette::line;
-    surf(widget, primary ? palette::cyan : palette::paper, 20, edge, edge);
+    auto* button = &surf(widget, primary ? palette::cyan : palette::paper, 20, edge, edge);
     ui_widget_set_height(widget, 40);
-    auto* button = ui::GetContext().handles.LookupRaw(widget);
     button->minW = 112;
-    // 按下时收起下缘，松开时恢复。
+    button->boxShadow.offsetY = 1.5f;
+    // 按下时下移按钮面并收起下缘。
     button->recomputeStyle = [button](uint32_t) {
         button->boxShadow.set = !button->pressed;
+        button->transformY = button->pressed ? 1.0f : 0.0f;
     };
     ui_button_set_font_size(widget, 14);
     ui_button_set_text_color(widget, primary ? palette::night : palette::ink);
