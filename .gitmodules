@@ -1,0 +1,3 @@
+[submodule "reference/core-ui"]
+	path = reference/core-ui
+	url = https://github.com/ghboke/core-ui.git
