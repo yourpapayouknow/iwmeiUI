@@ -55,7 +55,14 @@ void wndstyl(UiWindow window) {
 void enbl(UiWidget widget, bool enabled) {
     ui_widget_set_enabled(widget, enabled);
     ui_widget_set_opacity(widget, enabled ? 1.0f : 0.55f);
-    ui::GetContext().InvalidateAllWindows();
+    auto& context = ui::GetContext();
+    if (!enabled) {
+        auto* control = context.handles.LookupRaw(widget);
+        if (auto* window = context.FindWindowByWidget(control); window && window->focusedWidget_ == control) {
+            window->ClearFocus();
+        }
+    }
+    context.InvalidateAllWindows();
 }
 
 // 创建带内边距的纸白卡片。

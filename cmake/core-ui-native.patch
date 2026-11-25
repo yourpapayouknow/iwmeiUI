@@ -74,9 +74,14 @@ index eba9931..802db71 100644
      # 那样测试只会打印 PASS 而什么都不检查 (2026-07 发现: 全部 9 个测试目标已空跑
      # 了很久)。/UNDEBUG 撤销该宏, 让断言在任何 CMAKE_BUILD_TYPE 下都真正生效。
 diff --git a/include/ui_core.h b/include/ui_core.h
-index d17b1d0..bc6f5da 100644
 --- a/include/ui_core.h
 +++ b/include/ui_core.h
+@@ -1,4 +1,4 @@
+-/*
++﻿/*
+  * ui_core.h — Public C API for the Core UI framework
+  *
+  * Pure C header. No C++ types exposed.
 @@ -1902,6 +1902,7 @@ UI_API void ui_asset_invalidate(const char* name);
  /* ------------------------------------------------------------------ */
  /* Page API — HTML + Vue-like declarative pages                       */

@@ -182,6 +182,12 @@ int tst(Gallery& gallery) {
     if (ui_debug_click(window, gallery.primary) || !ui_widget_get_visible(gallery.warning)) return 10;
     if (ui_debug_click(window, gallery.reset) || ui_widget_get_visible(gallery.warning)) return 11;
 
+    ui_window_focus_widget(window, gallery.primary);
+    enbl(gallery.primary, false);
+    ui_debug_key(window, VK_RETURN);
+    if (ui_widget_get_visible(gallery.warning)) return 20;
+    enbl(gallery.primary, true);
+
     if (ui_debug_click(window, gallery.navigation[3]) || ui_widget_get_visible(gallery.cards[0])) return 12;
     ui_window_focus_widget(window, gallery.toggle);
     ui_debug_key(window, VK_SPACE);
