@@ -4,12 +4,13 @@ namespace {
 
 using namespace iwmeiui;
 
-constexpr const wchar_t* tabs[] = {L"全部组件", L"按钮", L"文本输入", L"选择控件"};
+constexpr const wchar_t* tabs[] = {L"全部组件", L"按钮与反馈", L"文本输入", L"选择控件"};
+constexpr const wchar_t* navIcons[] = {L"\xE80F", L"\xE7E7", L"\xE70F", L"\xE73A"};
 constexpr const wchar_t* descriptions[] = {
-    L"点击左侧分类，或用 Tab 浏览可交互的 Windows 控件。",
-    L"体验主操作、次操作以及禁用反馈。",
-    L"输入任意文本，然后按 Enter 查看提交反馈。",
-    L"开关和复选框会更新其他示例的行为。"
+    L"触发提醒、提交文本，或调整下方的交互选项。",
+    L"触发提醒后，可就地查看状态反馈。",
+    L"试用输入焦点、选区与提交反馈。",
+    L"设置提醒按钮和文本提交的行为。"
 };
 
 struct Gallery {
@@ -17,6 +18,7 @@ struct Gallery {
     UiWidget chrome = 0;
     UiWidget navigation[4]{};
     UiWidget cards[3]{};
+    int section = -1;
     UiWidget pair = 0;
     UiWidget description = 0;
     UiWidget primary = 0;
@@ -41,14 +43,15 @@ UiWidget lbl(UiWidget parent, const wchar_t* text, float size, UiColor color, bo
 
 // 更新右侧可见的控件与左侧选中状态。
 void slct(Gallery& gallery, int section) {
-    for (int i = 0; i < 4; ++i) {
-        const bool selected = section == i;
-        ui_widget_set_bg_color(gallery.navigation[i], selected ? palette::cyan : palette::night);
-        ui_button_set_text_color(gallery.navigation[i], selected ? palette::night : palette::paper);
-    }
+    if (gallery.section == section) return;
+    if (gallery.section >= 0) navsel(gallery.navigation[gallery.section], false);
+    navsel(gallery.navigation[section], true);
+    gallery.section = section;
     for (int i = 0; i < 3; ++i) {
         ui_widget_set_visible(gallery.cards[i], section == 0 || section == i + 1);
     }
+    ui_widget_set_width(gallery.cards[1], section == 0 ? 328 : 0);
+    ui_widget_set_expand(gallery.cards[1], section != 0);
     ui_widget_set_visible(gallery.pair, section != 3);
     ui_label_set_text(gallery.description, descriptions[section]);
 }
@@ -76,10 +79,10 @@ UiWidget bld(Gallery& gallery) {
     ui_widget_set_gap(root, 0);
 
     const UiWidget sidebar = ui_vbox();
-    ui_widget_set_width(sidebar, 224);
+    ui_widget_set_width(sidebar, 208);
     ui_widget_set_bg_color(sidebar, palette::night);
     ui_widget_set_padding(sidebar, 24, 32, 24, 24);
-    ui_widget_set_gap(sidebar, 16);
+    ui_widget_set_gap(sidebar, 8);
     ui_widget_add_child(root, sidebar);
 
     const UiWidget brand = ui_vbox();
@@ -87,12 +90,11 @@ UiWidget bld(Gallery& gallery) {
     lbl(brand, L"iwmeiUI", 26, palette::paper, true);
     lbl(brand, L"Windows 组件库", 12, palette::cyanMist);
     ui_widget_add_child(sidebar, brand);
-    ui_widget_add_child(sidebar, ui_spacer(12));
+    ui_widget_add_child(sidebar, ui_spacer(20));
 
     for (int i = 0; i < 4; ++i) {
-        const UiWidget nav = ui_button(tabs[i]);
+        const UiWidget nav = navbtn(tabs[i], navIcons[i]);
         gallery.navigation[i] = nav;
-        ui_widget_set_height(nav, 40);
         ui_widget_add_child(sidebar, nav);
         // 将原生按钮事件映射到对应分类。
         ui_widget_on_click(nav, [](UiWidget clicked, void* data) {
@@ -102,6 +104,8 @@ UiWidget bld(Gallery& gallery) {
             }
         }, &gallery);
     }
+    ui_widget_add_child(sidebar, ui_spacer(0));
+    lbl(sidebar, L"Tab   切换焦点", 12, palette::cyanMist);
 
     const UiWidget body = ui_vbox();
     ui_widget_set_expand(body, 1);
@@ -136,7 +140,7 @@ UiWidget bld(Gallery& gallery) {
     // 按钮与输入框并排预览，分类切换时保留控件实例。
     for (int i = 0; i < 3; ++i) {
         gallery.cards[i] = crd();
-        ui_widget_set_expand(gallery.cards[i], i < 2);
+        ui_widget_set_expand(gallery.cards[i], i == 0);
         ui_widget_add_child(i < 2 ? gallery.pair : content, gallery.cards[i]);
         lbl(gallery.cards[i], tabs[i + 1], 18, palette::ink, true);
     }
@@ -148,7 +152,10 @@ UiWidget bld(Gallery& gallery) {
     ui_widget_add_child(actions, gallery.primary);
     ui_widget_add_child(actions, gallery.reset);
     ui_widget_add_child(gallery.cards[0], actions);
-    lbl(gallery.cards[0], L"提醒显示在预览区底部。", 12, palette::muted);
+    gallery.info = stts(L"信息 · 组件已就绪");
+    gallery.warning = stts(L"提醒 · 已触发预览提醒", true);
+    ui_widget_add_child(gallery.cards[0], gallery.info);
+    ui_widget_add_child(gallery.cards[0], gallery.warning);
 
     gallery.input = txtin(L"例如：Windows 工作区");
     ui_widget_add_child(gallery.cards[1], gallery.input);
@@ -158,16 +165,17 @@ UiWidget bld(Gallery& gallery) {
     ui_widget_set_gap(choices, 24);
     gallery.toggle = tggl(L"允许触发提醒");
     gallery.check = chck(L"提交后清空输入");
-    ui_widget_set_width(gallery.toggle, 184);
-    ui_widget_set_width(gallery.check, 192);
-    ui_widget_add_child(choices, gallery.toggle);
-    ui_widget_add_child(choices, gallery.check);
+    const UiWidget settings[] = {gallery.toggle, gallery.check};
+    const wchar_t* hints[] = {L"关闭后禁用提醒按钮。", L"仅在按 Enter 提交时生效。"};
+    for (int i = 0; i < 2; ++i) {
+        const UiWidget setting = ui_vbox();
+        ui_widget_set_expand(setting, 1);
+        ui_widget_set_gap(setting, 0);
+        ui_widget_add_child(setting, settings[i]);
+        lbl(setting, hints[i], 12, palette::muted);
+        ui_widget_add_child(choices, setting);
+    }
     ui_widget_add_child(gallery.cards[2], choices);
-
-    gallery.info = stts(L"信息 · 组件已就绪");
-    gallery.warning = stts(L"提醒 · 已触发预览提醒", true);
-    ui_widget_add_child(content, gallery.info);
-    ui_widget_add_child(content, gallery.warning);
 
     // 将各控件事件连接到预览状态。
     ui_widget_on_click(gallery.primary, [](UiWidget, void* data) {
@@ -274,11 +282,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
     wndstyl(gallery.window);
     ui_window_set_min_size(gallery.window, 900, 580);
     ui_window_set_root(gallery.window, bld(gallery));
-    ui_window_prepare_rt(gallery.window);
-    ui_window_relayout(gallery.window);
 
     int result = 0;
     if (lstrcmpW(args, L"--self-test") == 0) {
+        ui_window_prepare_rt(gallery.window);
         result = tst(gallery);
     } else {
         ui_window_show_immediate(gallery.window);

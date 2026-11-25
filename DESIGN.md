@@ -54,6 +54,16 @@ components:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.gray-ink}"
     typography: "{typography.caption}"
+  navigation-item:
+    backgroundColor: "{colors.night-ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.field}"
+    height: 40px
+  navigation-item-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.field}"
+    height: 40px
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.night-ink}"
@@ -100,7 +110,7 @@ iwmeiUI 为使用 Core UI 的 Windows 桌面应用提供可复用的主题和控
 
 ## Layout
 
-间距以 8 DIP 为基准。内容外边距 32 DIP，卡片内边距 24 DIP，常用控件高度为 40 至 44 DIP。展示窗口左侧是分类导航，右侧是随窗口伸缩的组件预览。
+间距以 8 DIP 为基准。内容外边距 32 DIP，卡片内边距 24 DIP，常用控件高度为 40 至 44 DIP。左侧分类使用左对齐图标和文字，右侧预览按操作、输入和选择分组。操作卡与反馈放在一起，并使用较宽的一列。输入卡在单独展示时填满内容宽度。自绘窗口按钮融入内容区顶部。
 
 ## Elevation & Depth
 
@@ -119,3 +129,4 @@ iwmeiUI 为使用 Core UI 的 Windows 桌面应用提供可复用的主题和控
 - 每个区域突出一个主操作。
 - 为键盘焦点、鼠标按下和禁用提供可见反馈。
 - 暖橙仅用于提醒。用文字说明状态，正文与背景保持至少 4.5:1 的对比度。
+- 使用系统字形、实色和细描边构成首帧。切换分类时保留控件实例并更新发生变化的选中项。

@@ -91,6 +91,23 @@ UiWidget bttn(const wchar_t* text, bool primary) {
     return widget;
 }
 
+// 创建左对齐的侧栏按钮并使用系统图标字形。
+UiWidget navbtn(const wchar_t* text, const wchar_t* glyph) {
+    const UiWidget widget = ui_button(text);
+    surf(widget, palette::night, 8);
+    ui_widget_set_height(widget, 40);
+    auto* button = static_cast<ui::ButtonWidget*>(ui::GetContext().handles.LookupRaw(widget));
+    if (glyph) button->SetIcon(glyph);
+    ui_button_set_text_color(widget, palette::paper);
+    return widget;
+}
+
+// 更新侧栏按钮的选中配色。
+void navsel(UiWidget widget, bool selected) {
+    ui_widget_set_bg_color(widget, selected ? palette::ink : palette::night);
+    ui_button_set_text_color(widget, selected ? palette::cyan : palette::paper);
+}
+
 // 创建带选区和光标样式的单行输入框。
 UiWidget txtin(const wchar_t* placeholder) {
     const UiWidget widget = ui_text_input(placeholder);

@@ -33,6 +33,8 @@ void wndstyl(UiWindow window);
 void enbl(UiWidget widget, bool enabled);
 UiWidget crd();
 UiWidget bttn(const wchar_t* text, bool primary = false);
+UiWidget navbtn(const wchar_t* text, const wchar_t* glyph);
+void navsel(UiWidget widget, bool selected);
 UiWidget txtin(const wchar_t* placeholder);
 UiWidget tggl(const wchar_t* text);
 UiWidget chck(const wchar_t* text);
