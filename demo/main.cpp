@@ -14,6 +14,7 @@ constexpr const wchar_t* descriptions[] = {
 
 struct Gallery {
     UiWindow window = 0;
+    UiWidget chrome = 0;
     UiWidget navigation[4]{};
     UiWidget cards[3]{};
     UiWidget pair = 0;
@@ -102,11 +103,25 @@ UiWidget bld(Gallery& gallery) {
         }, &gallery);
     }
 
+    const UiWidget body = ui_vbox();
+    ui_widget_set_expand(body, 1);
+    ui_widget_set_gap(body, 0);
+    ui_widget_add_child(root, body);
+
+    // 将窗口按钮和拖动区域融入内容背景。
+    gallery.chrome = ui_titlebar(L"");
+    ui_titlebar_show_icon(gallery.chrome, 0);
+    ui_titlebar_set_bg_color(gallery.chrome, palette::ivory);
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_min"), L"最小化");
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_max"), L"最大化或还原");
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_close"), L"关闭");
+    ui_widget_add_child(body, gallery.chrome);
+
     const UiWidget content = ui_vbox();
     ui_widget_set_expand(content, 1);
-    ui_widget_set_padding_uniform(content, 32);
+    ui_widget_set_padding(content, 32, 0, 32, 32);
     ui_widget_set_gap(content, 24);
-    ui_widget_add_child(root, content);
+    ui_widget_add_child(body, content);
 
     const UiWidget header = ui_vbox();
     ui_widget_set_gap(header, 8);
@@ -176,6 +191,33 @@ UiWidget bld(Gallery& gallery) {
     return root;
 }
 
+// 验证自绘外框的拖动、缩放和窗口按钮。
+int tstfrm(const Gallery& gallery) {
+    const auto hwnd = static_cast<HWND>(ui_window_hwnd(gallery.window));
+    if (!hwnd || (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION)) return 21;
+
+    const auto bar = ui_widget_get_rect(gallery.chrome);
+    const float scale = GetDpiForWindow(hwnd) / 96.0f;
+    POINT point{static_cast<LONG>((bar.left + 16) * scale),
+                static_cast<LONG>((bar.top + bar.bottom) * 0.5f * scale)};
+    if (!ClientToScreen(hwnd, &point) ||
+        SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(point.x, point.y)) != HTCAPTION) return 22;
+    POINT edge{1, static_cast<LONG>(100 * scale)};
+    if (!ClientToScreen(hwnd, &edge) ||
+        SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(edge.x, edge.y)) != HTLEFT) return 23;
+
+    const auto max = ui_widget_find_by_id(gallery.chrome, "_caption_max");
+    const auto min = ui_widget_find_by_id(gallery.chrome, "_caption_min");
+    const auto close = ui_widget_find_by_id(gallery.chrome, "_caption_close");
+    if (ui_debug_click(gallery.window, max) || !IsZoomed(hwnd)) return 24;
+    if (ui_debug_click(gallery.window, max) || IsZoomed(hwnd)) return 25;
+    if (ui_debug_click(gallery.window, min) || !IsIconic(hwnd)) return 26;
+    ShowWindow(hwnd, SW_RESTORE);
+    if (ui_debug_click(gallery.window, close)) return 27;
+    ui_debug_pump();
+    return IsWindow(hwnd) ? 28 : 0;
+}
+
 // 用框架的鼠标和键盘入口验证交互与状态。
 int tst(Gallery& gallery) {
     const UiWindow window = gallery.window;
@@ -206,7 +248,7 @@ int tst(Gallery& gallery) {
     if (ui_debug_click(window, gallery.navigation[1]) || !ui_widget_get_visible(gallery.cards[0])) return 18;
     ui_debug_click(window, gallery.primary);
     if (ui_widget_get_visible(gallery.warning)) return 19;
-    return 0;
+    return tstfrm(gallery);
 }
 
 }  // namespace
@@ -219,7 +261,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
     config.title = L"iwmeiUI";
     config.width = 1080;
     config.height = 620;
-    config.system_frame = 1;
+    config.system_frame = 0;
     config.resizable = 1;
     config.skip_animation = 1;
     Gallery gallery;
