@@ -8,4 +8,6 @@
 #include "controls.h"
 #include "ui_context.h"
 #include "ui_window.h"
+#else
+#include "icons.h"
 #endif

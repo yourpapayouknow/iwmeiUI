@@ -1,94 +1,107 @@
 ---
 version: alpha
 name: iwmeiUI
-description: A reusable visual layer for native Windows controls built with Core UI.
+description: A reusable native Windows theme based on Mirrorage GUI's dark Acrylic surfaces and warm orange accents.
 colors:
-  primary: "#00B5D4"
-  ink: "#102F40"
-  orange: "#FF925B"
-  ivory: "#F1EBE5"
-  night-ink: "#0A2534"
-  gray-ink: "#4A6B79"
-  cyan-ink: "#006F85"
-  cyan-mist: "#D7F5F9"
-  orange-ink: "#A94F27"
-  orange-mist: "#FFE2D2"
-  paper: "#FBF8F5"
-  line: "#D8CDC4"
+  primary: "#FB923C"
+  orange-highlight: "#FDBA74"
+  orange-ink: "#C2410C"
+  orange-mist: "#431D0D"
+  night: "#141313"
+  surface: "#242120"
+  surface-elevated: "#2E2925"
+  well: "#171514"
+  line: "#3B332E"
+  rim: "#685950"
+  text-primary: "#F5F7FA"
+  text-secondary: "#A8A29E"
 typography:
   title:
     fontFamily: Microsoft YaHei UI
-    fontSize: 26px
+    fontSize: 22px
     fontWeight: 700
+    lineHeight: 1.25
   section:
     fontFamily: Microsoft YaHei UI
-    fontSize: 18px
+    fontSize: 14px
     fontWeight: 700
+    lineHeight: 1.35
   body:
     fontFamily: Microsoft YaHei UI
     fontSize: 14px
     fontWeight: 400
+    lineHeight: 1.4
   caption:
     fontFamily: Microsoft YaHei UI
     fontSize: 12px
     fontWeight: 400
+    lineHeight: 1.3
 rounded:
   field: 8px
-  card: 16px
+  card: 12px
   pill: 9999px
 spacing:
   base: 8px
   control: 16px
-  card: 24px
-  margin: 32px
+  gutter: 36px
 components:
+  title-bar:
+    textColor: "{colors.text-primary}"
+    height: 48px
+  content-pane:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text-primary}"
+    padding: "{spacing.gutter}"
   card:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.surface-elevated}"
+    textColor: "{colors.text-primary}"
     rounded: "{rounded.card}"
-    padding: "{spacing.card}"
+    padding: "{spacing.control}"
   card-outline:
     backgroundColor: "{colors.line}"
     height: 1px
+  card-rim:
+    backgroundColor: "{colors.rim}"
+    height: 1.5px
   caption:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.gray-ink}"
+    backgroundColor: "{colors.surface-elevated}"
+    textColor: "{colors.text-secondary}"
     typography: "{typography.caption}"
   navigation-item:
-    backgroundColor: "{colors.night-ink}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.night}"
+    textColor: "{colors.text-primary}"
     rounded: "{rounded.field}"
-    height: 40px
+    height: 36px
   navigation-item-selected:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.primary}"
+    backgroundColor: "{colors.surface-elevated}"
+    textColor: "{colors.text-primary}"
     rounded: "{rounded.field}"
-    height: 40px
+    height: 36px
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.night-ink}"
-    height: 40px
+    textColor: "{colors.night}"
+    height: 36px
     rounded: "{rounded.pill}"
   button-secondary:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    height: 40px
+    backgroundColor: "{colors.surface-elevated}"
+    textColor: "{colors.text-primary}"
+    height: 36px
     rounded: "{rounded.pill}"
   text-input:
-    backgroundColor: "{colors.ivory}"
-    textColor: "{colors.ink}"
-    height: 44px
+    backgroundColor: "{colors.well}"
+    textColor: "{colors.text-primary}"
+    height: 38px
     rounded: "{rounded.field}"
   status-info:
-    backgroundColor: "{colors.cyan-mist}"
-    textColor: "{colors.cyan-ink}"
+    backgroundColor: "{colors.orange-mist}"
+    textColor: "{colors.orange-highlight}"
+    height: 36px
     rounded: "{rounded.field}"
   status-warning:
     backgroundColor: "{colors.orange-mist}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.primary}"
+    height: 36px
     rounded: "{rounded.field}"
-  status-warning-indicator:
-    backgroundColor: "{colors.orange}"
   status-warning-lip:
     backgroundColor: "{colors.orange-ink}"
     height: 1px
@@ -98,37 +111,39 @@ components:
 
 ## Overview
 
-iwmeiUI 为使用 Core UI 的 Windows 桌面应用提供可复用的主题和控件样式。纸面暖色、深墨和主色青来自用户提供的品牌色板。组件展示程序提供细描边和轻微机械式下缘，延续 KoDogMusic 的触感。
+iwmeiUI 为 Core UI 原生 Windows 应用提供可复用的深色主题。采用 Mirrorage GUI 的暖黑 Acrylic 背板、暖橙强调、磨砂卡片与机械下缘。组件展示用于试用库内的导航、动作、输入与选择控件。
 
 ## Colors
 
-主色青用于主要操作和选中状态。暖象牙白是内容背景，纸白是卡片表面，深墨是主要文字，灰墨是辅助文字，细线灰用于边界。夜墨与深墨用于侧栏，浅色文字与选中项保持对比。薄雾青用于信息状态，青墨用于其文字和浅底焦点。提醒用薄雾橙底色、暖橙指示点和橙墨下缘，文字采用深墨。
+暖黑为窗体底色，深暖灰用于内容区和卡片，输入框采用更暗的凹槽底色。近白色用于正文，暖灰色用于辅助文字和未选图标。主色橙用于主操作、选中指示和活动控件，亮橙用于悬停与输入焦点。暗橙信息条采用亮橙文字，提醒条采用主色橙文字和橙墨下缘。
 
 ## Typography
 
-优先使用微软雅黑（Microsoft YaHei UI），由 Windows 处理字体回退。标题 26 DIP、分区标题 18 DIP、正文 14 DIP、辅助文字 12 DIP。用常规与粗体建立层级。
+优先使用 Microsoft YaHei UI，并由 Windows 处理字形回退。内容标题为 22 DIP 粗体，卡片标题为 14 DIP 粗体，正文和按钮为 14 DIP，辅助文字为 12 DIP。
 
 ## Layout
 
-间距以 8 DIP 为基准。内容外边距 32 DIP，卡片内边距 24 DIP，常用控件高度为 40 至 44 DIP。左侧分类使用左对齐图标和文字，右侧预览按操作、输入和选择分组。操作卡与反馈放在一起，并使用较宽的一列。输入卡在单独展示时填满内容宽度。自绘窗口按钮融入内容区顶部。
+展示窗口顶部为 48 DIP 全宽标题栏，左侧为 240 DIP 分类导航，右侧内容区水平留白 36 DIP。间距以 8 DIP 为基准，卡片内边距为 16 DIP。按钮和反馈同组，输入卡在独立分类下填满内容宽度。设置说明通过悬浮提示提供。
 
 ## Elevation & Depth
 
-纸白卡片有 1 DIP 暖灰描边和 1.5 DIP 内侧亮顶缘。卡片下方叠放两块实色透明投影，远层下移 4 DIP 并外扩 3 DIP，近层下移 2 DIP 并外扩 1 DIP。近强远弱的层次参考 Lilt。 [Lilt 阴影](https://github.com/shrenixcodes/Lilt/blob/main/ui/island.slint#L11-L32) · [Lilt 边缘高光](https://github.com/shrenixcodes/Lilt/blob/main/ui/components/glass.slint)
-
-胶囊按钮用 1.5 DIP 下缘。按下时下移 1 DIP 并收起下缘。输入框继续使用暖象牙白凹槽色与独立焦点描边。 [KoDogMusic 胶囊按钮](https://github.com/yourpapayouknow/KoDogMusic/blob/main/apps/desktop/ui/app-window.slint#L31-L68)
+在支持系统 Acrylic 的无边框窗口中，DWM 把背景延展到整个客户区，DirectComposition 以预乘透明交换链呈现。侧栏透过暖黑底板显示玻璃，内容区填充较深的半透明面，卡片叠加 1 DIP 描边、1.5 DIP 内侧亮顶缘与双层投影。系统不支持 Acrylic 时使用深色背景。胶囊按钮悬停提亮，按下时下移 1 DIP 并收起 1.5 DIP 下缘。
 
 ## Shapes
 
-按钮和开关采用胶囊形，输入框与状态提示使用 8 DIP 圆角，卡片使用 16 DIP 圆角。复选框保留 Core UI 的方形勾选指示器。
+卡片使用 12 DIP 圆角，导航、输入框和提示条使用 8 DIP 圆角。按钮和开关使用胶囊形，复选框保留方形勾选指示器。
 
 ## Components
 
-首版包含卡片、主次按钮、文本输入、开关、复选框和信息及提醒状态。各交互状态沿用 Core UI 的键盘与鼠标事件。输入框有可见标签，开关与复选框保留文字标签，状态提示同时传达文字和颜色。
+- **导航**采用 36 DIP 行高和左侧橙色选中条，选中时图标填橙。展示程序使用 Mirrorage 同款 [MingCute SVG](https://github.com/mingcute-design/mingcute-icons)。
+- **主次按钮**高度均为 36 DIP，主按钮为亮橙底，次按钮为深暖灰底。
+- **单行输入**采用 38 DIP 暗色凹槽，提供独立的焦点描边、光标和选区。
+- **开关与复选框**使用原生交互和橙色选中反馈。
+- **状态提示**通过文字与指示点传达状态，提醒状态增加橙墨下缘。
 
 ## Do's and Don'ts
 
-- 每个区域突出一个主操作。
-- 为键盘焦点、鼠标按下和禁用提供可见反馈。
-- 暖橙仅用于提醒。用文字说明状态，正文与背景保持至少 4.5:1 的对比度。
-- 使用系统字形、实色和细描边构成首帧。切换分类时保留控件实例并更新发生变化的选中项。
+- 每个区域突出一个主操作，保留键盘焦点、鼠标按下与禁用反馈。
+- 正文与背景保持至少 4.5:1 的对比度，状态信息同时使用文字与颜色。
+- 保持卡片单层，依靠表面透明度、细描边与顶部高光区分层级。
+- 切换分类时保留控件实例，并更新导航选中状态。

@@ -211,3 +211,98 @@ index 146db08..f7dd5d3 100644
      Ctx().InvalidateAllWindows();
      return 0;
  }
+diff --git a/src/ui/ui_window.cpp b/src/ui/ui_window.cpp
+index ed72773..605a1f4 100644
+--- a/src/ui/ui_window.cpp
++++ b/src/ui/ui_window.cpp
+@@ -557,10 +557,7 @@ void UiWindowImpl::PrepareRT() {
+                           GetWindowLongPtrW(hwnd_, GWL_EXSTYLE) | WS_EX_LAYERED);
+         SetLayeredWindowAttributes(hwnd_, 0, 0, LWA_ALPHA);   /* alpha 0 = 不可见 */
+         maximized_ = true;
+-        if (borderless_) {
+-            MARGINS mz{0, 0, 0, 0};
+-            DwmExtendFrameIntoClientArea(hwnd_, &mz);
+-        }
++        UpdateDwmFrameMargins();
+         ShowWindow(hwnd_, SW_SHOWMAXIMIZED);   /* 透明状态下最大化, 屏上不可见 */
+         framePrepared_ = true;
+         GetWindowRect(hwnd_, &target);
+@@ -1235,10 +1232,29 @@ static void UpdateMaxButtonIcon(Widget* w, bool maximized);
+ void UiWindowImpl::UpdateDwmFrameMargins() {
+     /* 分层窗口不走 DWM 边框扩展 (它的画面整块来自 ULW), 也省一次 DWM 调用。 */
+     if (!borderless_ || layeredCanvas_) return;
+-    MARGINS margins = maximized_ ? MARGINS{0, 0, 0, 0} : MARGINS{0, 0, 1, 0};
++    const MARGINS margins = acrylicBackdrop_ ? MARGINS{-1, -1, -1, -1}
++                           : maximized_ ? MARGINS{0, 0, 0, 0} : MARGINS{0, 0, 1, 0};
+     DwmExtendFrameIntoClientArea(hwnd_, &margins);
+ }
+ 
++// 在首次绘制前为无边框宿主切换到预乘透明的 DWM 亚克力表面。
++bool UiWindowImpl::EnableAcrylicBackdrop() {
++    if (acrylicBackdrop_) return true;
++    if (!borderless_ || layeredCanvas_ || !renderWindowId_.IsValid() ||
++        renderThreadPresentActive_ || IsWindowVisible(hwnd_)) return false;
++
++    const DWM_SYSTEMBACKDROP_TYPE backdrop = DWMSBT_TRANSIENTWINDOW;
++    if (FAILED(DwmSetWindowAttribute(hwnd_, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop)))) {
++        return false;
++    }
++
++    acrylicBackdrop_ = true;
++    bgMode_ = 1;
++    UpdateDwmFrameMargins();
++    RenderThread::Instance().RegisterWindow(renderWindowId_, hwnd_, RenderSurfaceKind::LayeredComposition);
++    return true;
++}
++
+ static void UpdateMaxButtonIcon(Widget* w, bool maximized) {
+     if (!w) return;
+     auto* tb = dynamic_cast<TitleBarWidget*>(w);
+@@ -2361,14 +2377,14 @@ LRESULT UiWindowImpl::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
+                            PresentPolicy::Final);
+         return 0;
+     }
++    case WM_DWMCOMPOSITIONCHANGED:
++        if (acrylicBackdrop_) UpdateDwmFrameMargins();
++        break;
+     case kMsgStartupReveal: {
+         if (startupRevealPending_) {
+             SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+ 
+-            if (borderless_) {
+-                MARGINS margins = maximized_ ? MARGINS{0, 0, 0, 0} : MARGINS{0, 0, 1, 0};
+-                DwmExtendFrameIntoClientArea(hwnd_, &margins);
+-            }
++            UpdateDwmFrameMargins();
+ 
+             SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+@@ -2814,7 +2830,7 @@ DisplayList UiWindowImpl::OnPaint(uint64_t frameGeneration) {
+                            DWRITE_TEXT_ALIGNMENT_CENTER);
+     }
+ 
+-    if (borderless_ && !maximized_ && !layeredCanvas_) {
++    if (borderless_ && !maximized_ && !layeredCanvas_ && !acrylicBackdrop_) {
+         D2D1_SIZE_F size = CachedClientSizeDip();
+         D2D1_RECT_F border = {0, 0, size.width, size.height};
+         renderer_.DrawRect(border, theme::kWindowBorder(), theme::kBorderWidth);
+diff --git a/src/ui/ui_window.h b/src/ui/ui_window.h
+index 5b13383..5915859 100644
+--- a/src/ui/ui_window.h
++++ b/src/ui/ui_window.h
+@@ -236,6 +236,7 @@ private:
+     /* 背景模式：0=主题色填充（默认），1=透明/不擦背景（widget 自己全覆盖画）。
+      * 无边框画布模式下设 1，避免 SetWindowPos 扩窗口时的背景闪烁。 */
+     int         bgMode_ = 0;
++    bool        acrylicBackdrop_ = false;
+     /* L57: aspect ratio lock — 用户拖窗 resize 时按这个比例锁另一边. 0/0
+      * = disable (默认). 看图器 borderless 模式 enter 时设 = (image_w, image_h),
+      * exit 时清零. WM_SIZING 收到 user 拖出的 RECT 后, 按 ratio 算合法 size
+@@ -420,6 +421,7 @@ public:
+     bool AutoHeight() const { return autoHeight_; }
+     void SetBackgroundMode(int mode)    { bgMode_ = mode; }
+     int  BackgroundMode() const         { return bgMode_; }
++    bool EnableAcrylicBackdrop();
+     /* L57: 锁定窗口 aspect 比例. 0/0 = disable. 看 aspectLockW_/H_ 注释. */
+     void SetAspectLock(int ratioW, int ratioH) { aspectLockW_ = ratioW; aspectLockH_ = ratioH; }
+     void SetLayeredTransparent(bool on);

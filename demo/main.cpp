@@ -5,13 +5,7 @@ namespace {
 using namespace iwmeiui;
 
 constexpr const wchar_t* tabs[] = {L"全部组件", L"按钮与反馈", L"文本输入", L"选择控件"};
-constexpr const wchar_t* navIcons[] = {L"\xE80F", L"\xE7E7", L"\xE70F", L"\xE73A"};
-constexpr const wchar_t* descriptions[] = {
-    L"触发提醒、提交文本，或调整下方的交互选项。",
-    L"触发提醒后，可就地查看状态反馈。",
-    L"试用输入焦点、选区与提交反馈。",
-    L"设置提醒按钮和文本提交的行为。"
-};
+constexpr const char* navIcons[] = {ico::kGridAll, ico::kNotif, ico::kEdit, ico::kTune};
 
 struct Gallery {
     UiWindow window = 0;
@@ -20,7 +14,6 @@ struct Gallery {
     UiWidget cards[3]{};
     int section = -1;
     UiWidget pair = 0;
-    UiWidget description = 0;
     UiWidget primary = 0;
     UiWidget reset = 0;
     UiWidget input = 0;
@@ -53,7 +46,6 @@ void slct(Gallery& gallery, int section) {
     ui_widget_set_width(gallery.cards[1], section == 0 ? 328 : 0);
     ui_widget_set_expand(gallery.cards[1], section != 0);
     ui_widget_set_visible(gallery.pair, section != 3);
-    ui_label_set_text(gallery.description, descriptions[section]);
 }
 
 // 切换信息与提醒两种状态。
@@ -74,26 +66,34 @@ void rset(Gallery& gallery) {
 
 // 构建组件展示窗口。
 UiWidget bld(Gallery& gallery) {
-    const UiWidget root = ui_hbox();
-    ui_widget_set_bg_color(root, palette::ivory);
+    const UiWidget root = ui_vbox();
+    const auto night = palette::night;
+    ui_widget_set_bg_color(root, {night.r, night.g, night.b, 0.42f});
     ui_widget_set_gap(root, 0);
 
-    const UiWidget sidebar = ui_vbox();
-    ui_widget_set_width(sidebar, 208);
-    ui_widget_set_bg_color(sidebar, palette::night);
-    ui_widget_set_padding(sidebar, 24, 32, 24, 24);
-    ui_widget_set_gap(sidebar, 8);
-    ui_widget_add_child(root, sidebar);
+    // 标题栏横跨侧栏与内容区，并保留原生拖动和窗口按钮。
+    gallery.chrome = ui_titlebar(L"iwmeiUI");
+    ui_titlebar_show_icon(gallery.chrome, 0);
+    ui_titlebar_set_bg_color(gallery.chrome, {0, 0, 0, 0});
+    ui_widget_set_height(gallery.chrome, 48);
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_min"), L"最小化");
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_max"), L"最大化或还原");
+    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_close"), L"关闭");
+    ui_widget_add_child(root, gallery.chrome);
 
-    const UiWidget brand = ui_vbox();
-    ui_widget_set_gap(brand, 4);
-    lbl(brand, L"iwmeiUI", 26, palette::paper, true);
-    lbl(brand, L"Windows 组件库", 12, palette::cyanMist);
-    ui_widget_add_child(sidebar, brand);
-    ui_widget_add_child(sidebar, ui_spacer(20));
+    const UiWidget split = ui_hbox();
+    ui_widget_set_expand(split, 1);
+    ui_widget_set_gap(split, 0);
+    ui_widget_add_child(root, split);
+
+    const UiWidget sidebar = ui_vbox();
+    ui_widget_set_width(sidebar, 240);
+    ui_widget_set_padding(sidebar, 16, 16, 16, 16);
+    ui_widget_set_gap(sidebar, 8);
+    ui_widget_add_child(split, sidebar);
 
     for (int i = 0; i < 4; ++i) {
-        const UiWidget nav = navbtn(tabs[i], navIcons[i]);
+        const UiWidget nav = navsvg(tabs[i], navIcons[i]);
         gallery.navigation[i] = nav;
         ui_widget_add_child(sidebar, nav);
         // 将原生按钮事件映射到对应分类。
@@ -105,33 +105,16 @@ UiWidget bld(Gallery& gallery) {
         }, &gallery);
     }
     ui_widget_add_child(sidebar, ui_spacer(0));
-    lbl(sidebar, L"Tab   切换焦点", 12, palette::cyanMist);
-
-    const UiWidget body = ui_vbox();
-    ui_widget_set_expand(body, 1);
-    ui_widget_set_gap(body, 0);
-    ui_widget_add_child(root, body);
-
-    // 将窗口按钮和拖动区域融入内容背景。
-    gallery.chrome = ui_titlebar(L"");
-    ui_titlebar_show_icon(gallery.chrome, 0);
-    ui_titlebar_set_bg_color(gallery.chrome, palette::ivory);
-    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_min"), L"最小化");
-    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_max"), L"最大化或还原");
-    ui_widget_set_tooltip(ui_widget_find_by_id(gallery.chrome, "_caption_close"), L"关闭");
-    ui_widget_add_child(body, gallery.chrome);
+    lbl(sidebar, L"Tab 切换焦点", 12, palette::txtSec);
 
     const UiWidget content = ui_vbox();
     ui_widget_set_expand(content, 1);
-    ui_widget_set_padding(content, 32, 0, 32, 32);
-    ui_widget_set_gap(content, 24);
-    ui_widget_add_child(body, content);
-
-    const UiWidget header = ui_vbox();
-    ui_widget_set_gap(header, 8);
-    lbl(header, L"组件预览", 26, palette::ink, true);
-    gallery.description = lbl(header, descriptions[0], 14, palette::muted);
-    ui_widget_add_child(content, header);
+    const auto surface = palette::surface;
+    ui_widget_set_bg_color(content, {surface.r, surface.g, surface.b, 0.76f});
+    ui_widget_set_padding(content, 36, 24, 36, 24);
+    ui_widget_set_gap(content, 16);
+    ui_widget_add_child(split, content);
+    lbl(content, L"组件预览", 22, palette::txtPri, true);
 
     gallery.pair = ui_hbox();
     ui_widget_set_gap(gallery.pair, 16);
@@ -142,7 +125,7 @@ UiWidget bld(Gallery& gallery) {
         gallery.cards[i] = crd();
         ui_widget_set_expand(gallery.cards[i], i == 0);
         ui_widget_add_child(i < 2 ? gallery.pair : content, gallery.cards[i]);
-        lbl(gallery.cards[i], tabs[i + 1], 18, palette::ink, true);
+        lbl(gallery.cards[i], tabs[i + 1], 14, palette::txtPri, true);
     }
 
     const UiWidget actions = ui_hbox();
@@ -159,7 +142,7 @@ UiWidget bld(Gallery& gallery) {
 
     gallery.input = txtin(L"例如：Windows 工作区");
     ui_widget_add_child(gallery.cards[1], gallery.input);
-    gallery.inputHint = lbl(gallery.cards[1], L"按 Enter 提交预览文本。", 12, palette::muted);
+    gallery.inputHint = lbl(gallery.cards[1], L"按 Enter 提交预览文本。", 12, palette::txtSec);
 
     const UiWidget choices = ui_hbox();
     ui_widget_set_gap(choices, 24);
@@ -168,12 +151,9 @@ UiWidget bld(Gallery& gallery) {
     const UiWidget settings[] = {gallery.toggle, gallery.check};
     const wchar_t* hints[] = {L"关闭后禁用提醒按钮。", L"仅在按 Enter 提交时生效。"};
     for (int i = 0; i < 2; ++i) {
-        const UiWidget setting = ui_vbox();
-        ui_widget_set_expand(setting, 1);
-        ui_widget_set_gap(setting, 0);
-        ui_widget_add_child(setting, settings[i]);
-        lbl(setting, hints[i], 12, palette::muted);
-        ui_widget_add_child(choices, setting);
+        ui_widget_set_expand(settings[i], 1);
+        ui_widget_set_tooltip(settings[i], hints[i]);
+        ui_widget_add_child(choices, settings[i]);
     }
     ui_widget_add_child(gallery.cards[2], choices);
 
@@ -229,6 +209,10 @@ int tstfrm(const Gallery& gallery) {
 // 用框架的鼠标和键盘入口验证交互与状态。
 int tst(Gallery& gallery) {
     const UiWindow window = gallery.window;
+    if (ui_theme_get_mode() != UI_THEME_DARK) return 29;
+    const auto nav = ui_widget_get_rect(gallery.navigation[0]);
+    const auto field = ui_widget_get_rect(gallery.input);
+    if (nav.bottom - nav.top != 36 || field.bottom - field.top != 38) return 30;
     if (ui_debug_click(window, gallery.primary) || !ui_widget_get_visible(gallery.warning)) return 10;
     if (ui_debug_click(window, gallery.reset) || ui_widget_get_visible(gallery.warning)) return 11;
 
@@ -253,7 +237,9 @@ int tst(Gallery& gallery) {
     if (lstrcmpW(ui_text_input_get_text(gallery.input), L"预览") != 0) return 16;
     ui_debug_key(window, VK_RETURN);
     if (ui_text_input_get_text(gallery.input)[0] != L'\0') return 17;
-    if (ui_debug_click(window, gallery.navigation[1]) || !ui_widget_get_visible(gallery.cards[0])) return 18;
+    ui_window_focus_widget(window, gallery.navigation[1]);
+    ui_debug_key(window, VK_RETURN);
+    if (!ui_widget_get_visible(gallery.cards[0])) return 18;
     ui_debug_click(window, gallery.primary);
     if (ui_widget_get_visible(gallery.warning)) return 19;
     return tstfrm(gallery);
@@ -263,7 +249,7 @@ int tst(Gallery& gallery) {
 
 // 初始化原生窗口，运行组件展示或自动交互检查。
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
-    if (ui_init_with_theme(UI_THEME_LIGHT) != 0) return 1;
+    if (ui_init() != 0) return 1;
 
     UiWindowConfig config{};
     config.title = L"iwmeiUI";
