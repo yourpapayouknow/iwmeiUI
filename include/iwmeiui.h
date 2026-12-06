@@ -35,11 +35,21 @@ inline constexpr auto paper = rgb(0xFBF8F5);
 inline constexpr auto orange = primary;
 inline constexpr auto muted = txtSec;
 
+struct Colors {
+    UiColor canvas, pane, card, field, line, rim;
+    UiColor text, muted, primary, hover, accent, edge, tint;
+};
+
+// 返回当前主题配色，供宿主的自定义容器与文字使用。
+const Colors& colors();
+
 }  // namespace palette
 
 // 在 UI 线程调用。控件返回 Core UI 句柄，可直接传给 ui_widget_* 接口。
-// 在首次显示前调用 wndstyl，启用深色主题、键盘导航及受支持的无边框 Acrylic。
+// 在首次显示前调用 wndstyl，以启用键盘导航及受支持的无边框 Acrylic。
 void wndstyl(UiWindow window);
+// 切换 Core UI 进程主题并更新指定窗口的原生标题栏及现有控件。
+void wndstyl(UiWindow window, UiThemeMode mode);
 void enbl(UiWidget widget, bool enabled);
 UiWidget crd();
 UiWidget bttn(const wchar_t* text, bool primary = false);

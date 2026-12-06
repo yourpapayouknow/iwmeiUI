@@ -9,9 +9,15 @@ constexpr const char* navIcons[] = {ico::kGridAll, ico::kNotif, ico::kEdit, ico:
 
 struct Gallery {
     UiWindow window = 0;
+    UiWidget root = 0;
+    UiWidget pane = 0;
     UiWidget chrome = 0;
+    UiWidget title = 0;
+    UiWidget themeButton = 0;
+    UiWidget keyboardHint = 0;
     UiWidget navigation[4]{};
     UiWidget cards[3]{};
+    UiWidget cardTitles[3]{};
     int section = -1;
     UiWidget pair = 0;
     UiWidget primary = 0;
@@ -24,14 +30,26 @@ struct Gallery {
     UiWidget warning = 0;
 };
 
-// 将指定字号和颜色的文本添加到容器。
-UiWidget lbl(UiWidget parent, const wchar_t* text, float size, UiColor color, bool bold = false) {
+// 将指定字号的文本添加到容器。
+UiWidget lbl(UiWidget parent, const wchar_t* text, float size, bool bold = false) {
     const UiWidget label = ui_label(text);
     ui_label_set_font_size(label, size);
-    ui_label_set_text_color(label, color);
     ui_label_set_bold(label, bold);
     ui_widget_add_child(parent, label);
     return label;
+}
+
+// 更新展示窗口自身的背景、文字色和切换提示。
+void palset(const Gallery& gallery) {
+    const auto& colors = palette::colors();
+    ui_widget_set_bg_color(gallery.root, colors.canvas);
+    ui_widget_set_bg_color(gallery.pane, colors.pane);
+    ui_label_set_text_color(gallery.title, colors.text);
+    for (const auto title : gallery.cardTitles) ui_label_set_text_color(title, colors.text);
+    const bool dark = ui_theme_get_mode() == UI_THEME_DARK;
+    ui_label_set_text_color(gallery.keyboardHint, dark ? colors.muted : colors.text);
+    ui_label_set_text_color(gallery.inputHint, colors.muted);
+    ui_widget_set_tooltip(gallery.themeButton, dark ? L"切换到浅色模式" : L"切换到深色模式");
 }
 
 // 更新右侧可见的控件与左侧选中状态。
@@ -67,8 +85,7 @@ void rset(Gallery& gallery) {
 // 构建组件展示窗口。
 UiWidget bld(Gallery& gallery) {
     const UiWidget root = ui_vbox();
-    const auto night = palette::night;
-    ui_widget_set_bg_color(root, {night.r, night.g, night.b, 0.42f});
+    gallery.root = root;
     ui_widget_set_gap(root, 0);
 
     // 标题栏横跨侧栏与内容区，并保留原生拖动和窗口按钮。
@@ -105,16 +122,27 @@ UiWidget bld(Gallery& gallery) {
         }, &gallery);
     }
     ui_widget_add_child(sidebar, ui_spacer(0));
-    lbl(sidebar, L"Tab 切换焦点", 12, palette::txtSec);
+    gallery.keyboardHint = lbl(sidebar, L"Tab 切换焦点", 12);
 
     const UiWidget content = ui_vbox();
+    gallery.pane = content;
     ui_widget_set_expand(content, 1);
-    const auto surface = palette::surface;
-    ui_widget_set_bg_color(content, {surface.r, surface.g, surface.b, 0.76f});
     ui_widget_set_padding(content, 36, 24, 36, 24);
     ui_widget_set_gap(content, 16);
     ui_widget_add_child(split, content);
-    lbl(content, L"组件预览", 22, palette::txtPri, true);
+    const UiWidget header = ui_hbox();
+    ui_widget_add_child(content, header);
+    gallery.title = lbl(header, L"组件预览", 22, true);
+    ui_widget_set_expand(gallery.title, 1);
+    gallery.themeButton = bttn(L"切换主题");
+    ui_widget_add_child(header, gallery.themeButton);
+    // 保留原有控件实例并切换整个窗口的配色。
+    ui_widget_on_click(gallery.themeButton, [](UiWidget, void* data) {
+        auto& state = *static_cast<Gallery*>(data);
+        const auto mode = ui_theme_get_mode() == UI_THEME_DARK ? UI_THEME_LIGHT : UI_THEME_DARK;
+        wndstyl(state.window, mode);
+        palset(state);
+    }, &gallery);
 
     gallery.pair = ui_hbox();
     ui_widget_set_gap(gallery.pair, 16);
@@ -125,7 +153,7 @@ UiWidget bld(Gallery& gallery) {
         gallery.cards[i] = crd();
         ui_widget_set_expand(gallery.cards[i], i == 0);
         ui_widget_add_child(i < 2 ? gallery.pair : content, gallery.cards[i]);
-        lbl(gallery.cards[i], tabs[i + 1], 14, palette::txtPri, true);
+        gallery.cardTitles[i] = lbl(gallery.cards[i], tabs[i + 1], 14, true);
     }
 
     const UiWidget actions = ui_hbox();
@@ -142,7 +170,7 @@ UiWidget bld(Gallery& gallery) {
 
     gallery.input = txtin(L"例如：Windows 工作区");
     ui_widget_add_child(gallery.cards[1], gallery.input);
-    gallery.inputHint = lbl(gallery.cards[1], L"按 Enter 提交预览文本。", 12, palette::txtSec);
+    gallery.inputHint = lbl(gallery.cards[1], L"按 Enter 提交预览文本。", 12);
 
     const UiWidget choices = ui_hbox();
     ui_widget_set_gap(choices, 24);
@@ -176,6 +204,7 @@ UiWidget bld(Gallery& gallery) {
 
     slct(gallery, 0);
     rset(gallery);
+    palset(gallery);
     return root;
 }
 
@@ -214,6 +243,20 @@ int tst(Gallery& gallery) {
     const auto field = ui_widget_get_rect(gallery.input);
     if (nav.bottom - nav.top != 36 || field.bottom - field.top != 38) return 30;
     if (ui_debug_click(window, gallery.primary) || !ui_widget_get_visible(gallery.warning)) return 10;
+
+    // 验证双向切换保留输入、分类、勾选与状态提示。
+    ui_text_input_set_text(gallery.input, L"保持输入");
+    ui_checkbox_set_checked(gallery.check, 1);
+    if (ui_debug_click(window, gallery.navigation[2])) return 31;
+    if (ui_debug_click(window, gallery.themeButton) || ui_theme_get_mode() != UI_THEME_LIGHT ||
+        gallery.section != 2 || !ui_widget_get_visible(gallery.cards[1]) ||
+        !ui_widget_get_visible(gallery.warning) || !ui_checkbox_get_checked(gallery.check) ||
+        lstrcmpW(ui_text_input_get_text(gallery.input), L"保持输入") != 0) return 32;
+    ui_window_focus_widget(window, gallery.themeButton);
+    ui_debug_key(window, VK_RETURN);
+    if (ui_theme_get_mode() != UI_THEME_DARK || gallery.section != 2 ||
+        lstrcmpW(ui_text_input_get_text(gallery.input), L"保持输入") != 0) return 33;
+    if (ui_debug_click(window, gallery.navigation[0])) return 34;
     if (ui_debug_click(window, gallery.reset) || ui_widget_get_visible(gallery.warning)) return 11;
 
     ui_window_focus_widget(window, gallery.primary);
