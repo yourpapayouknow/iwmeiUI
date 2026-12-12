@@ -10,7 +10,7 @@ import SwiftUI
     public func apply(_ next: Model) {
         if model.light != next.light || root.window?.appearance == nil {
             root.window?.appearance = NSAppearance(named: next.light ? .aqua : .darkAqua)
-            root.window?.backgroundColor = next.light ? Theme.light.canvas : Theme.dark.canvas
+            if let window = root.window { (next.light ? Theme.light : Theme.dark).bckdrp(window) }
         }
         model = next
     }
@@ -46,7 +46,7 @@ private struct Panel: View {
         Button(action: action) {
             Text(title).frame(width: width, height: 34.5)
                 .foregroundStyle(Color(nsColor: main ? Theme.dark.canvas : t.text))
-                .background(Color(nsColor: main ? t.primary : t.card), in: Capsule())
+                .background(Color(nsColor: main ? t.primary : t.card.withAlphaComponent(0.92)), in: Capsule())
                 .overlay(Capsule().stroke(Color(nsColor: main ? t.primary : t.rim)))
                 .shadow(color: Color(nsColor: main ? t.edge : t.line), radius: 0, y: 1.5)
         }.frame(height: 36)
@@ -115,24 +115,25 @@ private struct Panel: View {
                     if m.settings {
                         TextField("项目名称", text: $store.model.text)
                             .textFieldStyle(.plain).padding(.horizontal, 12).frame(height: 38)
-                            .background(Color(nsColor: t.field), in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: t.line)))
+                            .background(Color(nsColor: t.inset), in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: m.light ? t.muted : t.line)))
                             .padding(.top, 12)
                     } else { controls }
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: m.settings ? 108 : 208, alignment: .top)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: t.card))
-                        .shadow(color: .black.opacity(0.15), radius: 4, y: 2))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: t.frost))
+                        .shadow(color: Color(nsColor: t.shade).opacity(t.far), radius: 3, y: 4)
+                        .shadow(color: Color(nsColor: t.shade).opacity(t.near), radius: 1, y: 2))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(nsColor: t.line)))
                     .overlay(alignment: .top) {
-                        Rectangle().fill(Color(nsColor: t.rim)).frame(height: 1.5).padding(.horizontal, 12).padding(.top, 1)
+                        Rectangle().fill(Color(nsColor: t.lip)).frame(height: 1.5).padding(.horizontal, 12).padding(.top, 1)
                     }
                 Spacer()
             }.padding(.horizontal, 36).padding(.top, 28)
-                .background(Color(nsColor: t.pane).opacity(0.92))
+                .background(Color(nsColor: t.panel))
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(Color(nsColor: t.text))
             .font(.system(size: 14)).buttonStyle(.plain)
-            .background(Color(nsColor: t.canvas).opacity(0.38))
+            .background(Color(nsColor: t.wash))
     }
 }

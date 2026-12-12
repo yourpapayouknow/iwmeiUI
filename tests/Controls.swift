@@ -32,3 +32,14 @@ import Testing
     }
     #expect(UI.stts("", warning: true).warning)
 }
+
+// 锁定Windows端透明度与阴影层级
+@Test func frostclr() {
+    for (theme, values) in [(Theme.dark, [0.42, 0.76, 0.92, 0.78]), (.light, [0.38, 0.32, 0.65, 0.60])] {
+        let colors = [theme.wash, theme.panel, theme.frost, theme.inset]
+        for (color, expected) in zip(colors, values) {
+            #expect(abs(Double(color.alphaComponent) - expected) < 0.001)
+        }
+        #expect(theme.near > theme.far)
+    }
+}

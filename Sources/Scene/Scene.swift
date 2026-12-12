@@ -74,13 +74,22 @@ private func stats() -> (Double, UInt64) {
 
     // 启动交互或自动测量
     public static func run(_ mode: String, _ build: () -> any Sample) {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
         let runner = Runner()
         runner.mode = mode
+        runner.mark("entry")
+        let app = NSApplication.shared
+        runner.mark("application")
+        app.setActivationPolicy(.regular)
+        runner.mark("activation")
         runner.sample = build()
+        runner.mark("model")
         app.delegate = runner
         withExtendedLifetime(runner) { app.run() }
+    }
+
+    // 按启动边界记录物理占用
+    private func mark(_ stage: String) {
+        if mode == "stages" { print(stage, phys(), separator: ",") }
     }
 
     // 安装应用与编辑菜单
@@ -99,15 +108,20 @@ private func stats() -> (Double, UInt64) {
 
     // 展示窗口并按需启动时钟
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        mark("launched")
         menu()
+        mark("menu")
         window = Scene.wnd(sample.root, solid: mode == "solid")
+        mark("window")
         model.light = mode == "light"
         model.settings = mode == "input"
         sample.apply(model)
+        mark("theme")
         // 自动采样期间避免普通窗口遮挡
         if !mode.isEmpty { window.level = .floating }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        mark("ordered")
         if !mode.isEmpty {
             Timer.scheduledTimer(timeInterval: 1.0/30, target: self, selector: #selector(pulse), userInfo: nil, repeats: true)
         }
@@ -178,6 +192,11 @@ private func stats() -> (Double, UInt64) {
         defer { tick += 1 }
         if tick < -30 { return }
         guard window.occlusionState.contains(.visible) else { print("不可见", tick, window.isVisible, window.isMiniaturized); exit(7) }
+        if mode == "stages" {
+            if tick == -30 { mark("visible") }
+            if tick == 0 { mark("idle"); NSApp.terminate(nil) }
+            return
+        }
         if mode == "metal" {
             if tick == 0 { probe() }
             if tick == 30 {

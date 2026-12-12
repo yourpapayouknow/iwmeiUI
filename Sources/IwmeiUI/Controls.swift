@@ -25,7 +25,7 @@ extension NSView {
     // 设置原生标题栏与当前窗口主题
     public static func wndstyl(_ window: NSWindow, _ theme: Theme) {
         window.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
-        window.backgroundColor = theme.canvas
+        theme.bckdrp(window)
     }
 
     // 设置控件可用性
@@ -117,30 +117,39 @@ public final class Surface: NSView {
     public override var wantsUpdateLayer: Bool { message == nil && input == nil }
     private let face = CALayer()
     private let glint = CALayer()
+    private let depth = CALayer()
 
     // 复用圆角卡片和顶缘
     public override func layout() {
         super.layout()
         guard wantsUpdateLayer, let layer else { return }
         if face.superlayer == nil {
-            layer.insertSublayer(face, at: 0)
+            layer.insertSublayer(depth, at: 0)
+            layer.insertSublayer(face, above: depth)
             face.addSublayer(glint)
             face.cornerRadius = 12
             face.borderWidth = 1
-            face.shadowRadius = 4
-            face.shadowOpacity = 0.15
+            depth.shadowRadius = 3
+            depth.shadowOffset = CGSize(width: 0, height: 4)
+            face.shadowRadius = 1
             face.shadowOffset = CGSize(width: 0, height: 2)
         }
         face.frame = bounds.insetBy(dx: 4, dy: 4)
         face.shadowPath = CGPath(roundedRect: face.bounds, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        depth.frame = face.frame
+        depth.shadowPath = face.shadowPath
         glint.frame = CGRect(x: 12, y: 1, width: max(0, face.bounds.width-24), height: 1.5)
     }
 
     // 更新表面色
     public override func updateLayer() {
-        face.backgroundColor = tone.card.cgColor
+        face.backgroundColor = tone.frost.cgColor
+        face.shadowColor = tone.shade.cgColor
+        depth.shadowColor = tone.shade.cgColor
+        depth.shadowOpacity = Float(tone.far)
+        face.shadowOpacity = Float(tone.near)
         face.borderColor = tone.line.cgColor
-        glint.backgroundColor = tone.rim.cgColor
+        glint.backgroundColor = tone.lip.cgColor
     }
 
     // 绘制输入凹槽或提示
@@ -155,7 +164,7 @@ public final class Surface: NSView {
             box(CGRect(x: 12, y: 14, width: 8, height: 8), 4, ink)
             lbl(message, ink, bounds, 28)
         } else if let input {
-            box(bounds, 8, t.field, input.currentEditor() != nil ? t.hover : t.line)
+            box(bounds, 8, t.inset, input.currentEditor() != nil ? t.hover : (t == .dark ? t.line : t.muted))
         }
     }
 }
@@ -192,7 +201,8 @@ public final class Button: NSButton {
             if !isHighlighted { box(bounds, 18, main ? t.edge : t.line) }
             var top = rect
             top.size.height -= 1.5
-            let fill = main ? (hot && t == .dark ? t.hover : t.primary) : t.card
+            let fill = main ? (hot ? (t == .dark ? t.hover : t.tint) : t.primary)
+                : (hot ? (t == .dark ? t.rim : t.field).withAlphaComponent(0.65) : t.card.withAlphaComponent(0.92))
             box(top, 18, isEnabled ? fill : t.field, main ? nil : (hot ? t.hover : t.rim))
             lbl(title, main && isEnabled ? NSColor(srgbRed: 0.08, green: 0.075, blue: 0.075, alpha: 1) : ink, top)
         case .nav:

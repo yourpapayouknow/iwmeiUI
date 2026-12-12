@@ -9,8 +9,8 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     // 更新背景色并保留已有图层
     public override func updateLayer() {
         let t: Theme = model.light ? .light : .dark
-        layer?.backgroundColor = t.canvas.withAlphaComponent(0.38).cgColor
-        pane.backgroundColor = t.pane.withAlphaComponent(0.92).cgColor
+        layer?.backgroundColor = t.wash.cgColor
+        pane.backgroundColor = t.panel.cgColor
     }
     private var model = Model()
     private let pane = CALayer()
@@ -74,6 +74,9 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
             heading.textColor = t.text
             section.textColor = t.text
             input.textColor = t.text
+            input.placeholderAttributedString = NSAttributedString(string: "项目名称", attributes: [.foregroundColor: t.muted])
+            card.needsDisplay = true
+            slot.needsDisplay = true
             needsDisplay = true
         }
         if initial || next.settings != model.settings {

@@ -23,4 +23,21 @@ public enum Theme: Sendable, CaseIterable {
     public var accent: NSColor { rgb(0xFB923C, 0xA94F27) }
     public var edge: NSColor { rgb(0xC2410C, 0xA94F27) }
     public var tint: NSColor { rgb(0x431D0D, 0xFFE2D2) }
+
+    // 共享磨砂表面与阴影参数
+    public var wash: NSColor { canvas.withAlphaComponent(self == .dark ? 0.42 : 0.38) }
+    public var panel: NSColor { pane.withAlphaComponent(self == .dark ? 0.76 : 0.32) }
+    public var frost: NSColor { card.withAlphaComponent(self == .dark ? 0.92 : 0.65) }
+    public var inset: NSColor { field.withAlphaComponent(self == .dark ? 0.78 : 0.60) }
+    public var shade: NSColor { self == .dark ? canvas : text }
+    public var far: Double { self == .dark ? 0.18 : 0.04 }
+    public var near: Double { self == .dark ? 0.30 : 0.10 }
+    public var lip: NSColor { rim.withAlphaComponent(0.58) }
+
+    // 仅在系统允许透明时透出窗口后方材质
+    @MainActor public func bckdrp(_ window: NSWindow) {
+        let glass = window.contentView is NSVisualEffectView && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        window.isOpaque = !glass
+        window.backgroundColor = glass ? .clear : canvas
+    }
 }
