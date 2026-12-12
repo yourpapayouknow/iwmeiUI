@@ -1,0 +1,14 @@
+#!/bin/zsh
+# 交替执行同一组可见窗口负载
+set -eu
+cd "${0:A:h:h}"
+print 'pair,app,idle_s,cpu_s,rss_bytes,peak_bytes,wall_s,steps'
+for pair in {1..7}; do
+    apps=(demo baseline)
+    if (( pair % 2 == 0 )); then apps=(baseline demo); fi
+    for app in $apps; do
+        row=$(.build/release/$app bench)
+        [[ $row == *,120 ]] || exit 8
+        print "$pair,$app,$row"
+    done
+done

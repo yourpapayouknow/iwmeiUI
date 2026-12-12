@@ -11,5 +11,5 @@ let package = Package(name: "IwmeiUI", platforms: [.macOS(.v14)], products: [
     .target(name: "Base", dependencies: ["Scene"]),
     .executableTarget(name: "demo", dependencies: ["Gallery"], path: "cli/demo"),
     .executableTarget(name: "baseline", dependencies: ["Base"], path: "cli/baseline"),
-    .testTarget(name: "UITests", dependencies: ["IwmeiUI"], path: "tests")
+    .testTarget(name: "UITests", dependencies: ["IwmeiUI", "Gallery"], path: "tests")
 ])

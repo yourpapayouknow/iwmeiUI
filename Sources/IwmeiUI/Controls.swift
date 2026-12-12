@@ -1,5 +1,5 @@
 // 复用系统响应链并绘制品牌表面
-import Head
+@_exported import Head
 
 extension NSView {
     // 读取宿主外观

@@ -1,5 +1,4 @@
 // 统一窗口内的品牌色
-@_exported import Head
 
 public enum Theme: Sendable, CaseIterable {
     case dark, light
