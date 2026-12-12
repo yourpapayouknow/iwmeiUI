@@ -1,0 +1,6 @@
+// 导入诊断桥接接口
+module ElementsProbe {
+    header "Probe.h"
+    link "c++"
+    export *
+}

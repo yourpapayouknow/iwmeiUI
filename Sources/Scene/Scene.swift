@@ -72,6 +72,35 @@ private func stats() -> (Double, UInt64) {
     private var footprint = [UInt64]()
     private var mode = ""
 
+    // 在独立进程中测量未显示窗口的构造成本
+    public static func inspect(_ build: () -> any Sample) {
+        let runner = Runner()
+        var bytes = [UInt64]()
+        bytes.reserveCapacity(10)
+        bytes.append(runner.phys())
+        autoreleasepool {
+            let app = NSApplication.shared
+            bytes.append(runner.phys())
+            guard app.setActivationPolicy(.accessory), !app.isActive else { exit(14) }
+            bytes.append(runner.phys())
+            runner.menu()
+            bytes.append(runner.phys())
+            runner.sample = build()
+            bytes.append(runner.phys())
+            let root = runner.sample.root
+            bytes.append(runner.phys())
+            runner.window = Scene.wnd(root)
+            bytes.append(runner.phys())
+            runner.sample.apply(runner.model)
+            bytes.append(runner.phys())
+            root.layoutSubtreeIfNeeded()
+            bytes.append(runner.phys())
+        }
+        guard !runner.window.isVisible, !NSApp.isActive else { exit(15) }
+        bytes.append(runner.phys())
+        print(bytes.map(String.init).joined(separator: ","))
+    }
+
     // 启动交互或自动测量
     public static func run(_ mode: String, _ build: () -> any Sample) {
         let runner = Runner()
