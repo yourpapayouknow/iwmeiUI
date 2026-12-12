@@ -1,0 +1,12 @@
+/references/
+/refrence/
+/docs/
+/history/
+/AGENT.md
+/AGENTS.md
+/DESIGN.md
+/.codegraph/
+.build/
+.swiftpm/
+.DS_Store
+xcuserdata/
