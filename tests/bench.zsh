@@ -1,6 +1,10 @@
 #!/bin/zsh
 # 交替执行同一组可见窗口负载
 set -eu
+if [[ -z ${IWMEI_TEST_DISPLAY:-} ]]; then
+    print -u2 '请指定独立扩展屏编号 IWMEI_TEST_DISPLAY'
+    exit 16
+fi
 cd "${0:A:h:h}"
 print 'pair,app,idle_s,cpu_s,rss_bytes,peak_bytes,wall_s,idle_rss,idle_phys,active_phys,steps'
 for pair in {1..7}; do

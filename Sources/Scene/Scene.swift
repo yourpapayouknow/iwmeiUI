@@ -71,6 +71,22 @@ private func stats() -> (Double, UInt64) {
     private var idleRSS: UInt64 = 0, idleFoot: UInt64 = 0
     private var footprint = [UInt64]()
     private var mode = ""
+    private var destination: CGDirectDisplayID?
+
+    // 自动测试没有安全的扩展屏时立即退出
+    private func abortTest() -> Never {
+        window?.orderOut(nil)
+        FileHandle.standardError.write(Data("自动测试需要通过 IWMEI_TEST_DISPLAY 指定独立非主屏。\n".utf8))
+        exit(16)
+    }
+
+    // 重新检查实际窗口位置及显示器连接
+    @objc private func checkScreen(_ note: Notification? = nil) {
+        guard let id = destination, let screen = TestDisplay.screen(id),
+              screen.visibleFrame.contains(window.frame), window.screen == screen else {
+            abortTest()
+        }
+    }
 
     // 在独立进程中测量未显示窗口的构造成本
     public static func inspect(_ build: () -> any Sample) {
@@ -108,7 +124,14 @@ private func stats() -> (Double, UInt64) {
         runner.mark("entry")
         let app = NSApplication.shared
         runner.mark("application")
-        app.setActivationPolicy(.regular)
+        if mode.isEmpty {
+            app.setActivationPolicy(.regular)
+        } else {
+            guard let value = ProcessInfo.processInfo.environment["IWMEI_TEST_DISPLAY"],
+                  let id = CGDirectDisplayID(value), TestDisplay.screen(id) != nil,
+                  app.setActivationPolicy(.accessory) else { runner.abortTest() }
+            runner.destination = id
+        }
         runner.mark("activation")
         runner.sample = build()
         runner.mark("model")
@@ -146,10 +169,21 @@ private func stats() -> (Double, UInt64) {
         model.settings = mode == "input"
         sample.apply(model)
         mark("theme")
-        // 自动采样期间避免普通窗口遮挡
-        if !mode.isEmpty { window.level = .floating }
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if let id = destination {
+            guard let screen = TestDisplay.screen(id),
+                  let origin = TestDisplay.origin(window.frame.size, in: screen.visibleFrame) else { abortTest() }
+            window.setFrameOrigin(origin)
+            checkScreen()
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(checkScreen(_:)), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+            center.addObserver(self, selector: #selector(checkScreen(_:)), name: NSWindow.didChangeScreenNotification, object: window)
+            window.level = .floating
+            window.orderFrontRegardless()
+            checkScreen()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         mark("ordered")
         if !mode.isEmpty {
             Timer.scheduledTimer(timeInterval: 1.0/30, target: self, selector: #selector(pulse), userInfo: nil, repeats: true)
