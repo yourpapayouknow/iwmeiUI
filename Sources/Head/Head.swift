@@ -12,3 +12,7 @@
     // 按分类读取图标
     public static func img(_ settings: Bool) -> NSImage? { images[settings ? 1 : 0] }
 }
+
+// 设备与交换表面接口
+@_exported import Metal
+@_exported import QuartzCore

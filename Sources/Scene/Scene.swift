@@ -2,17 +2,21 @@
 @_exported import Head
 @MainActor public enum Scene {
     // 设置标准窗口与可降级材质
-    public static func wnd(_ view: NSView) -> NSWindow {
+    public static func wnd(_ view: NSView, solid: Bool = false) -> NSWindow {
         let rect = CGRect(x: 0, y: 0, width: 1080, height: 620)
         let window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.title = "iwmeiUI"
         window.contentMinSize = CGSize(width: 760, height: 480)
-        let effect = NSVisualEffectView(frame: rect)
-        effect.material = .sidebar
-        effect.blendingMode = .behindWindow
-        effect.state = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? .inactive : .active
-        window.contentView = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? NSView(frame: rect) : effect
+        if solid || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+            window.contentView = NSView(frame: rect)
+        } else {
+            let effect = NSVisualEffectView(frame: rect)
+            effect.material = .sidebar
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            window.contentView = effect
+        }
         view.frame = rect
         view.autoresizingMask = [.width, .height]
         window.contentView?.addSubview(view)
@@ -64,6 +68,8 @@ private func stats() -> (Double, UInt64) {
     private var tick = -60
     private var start = 0.0, idle = 0.0, wall = 0.0
     private var memory = [UInt64]()
+    private var idleRSS: UInt64 = 0, idleFoot: UInt64 = 0
+    private var footprint = [UInt64]()
     private var mode = ""
 
     // 启动交互或自动测量
@@ -94,9 +100,12 @@ private func stats() -> (Double, UInt64) {
     // 展示窗口并按需启动时钟
     public func applicationDidFinishLaunching(_ notification: Notification) {
         menu()
-        window = Scene.wnd(sample.root)
+        window = Scene.wnd(sample.root, solid: mode == "solid")
         model.light = mode == "light"
+        model.settings = mode == "input"
         sample.apply(model)
+        // 自动采样期间避免普通窗口遮挡
+        if !mode.isEmpty { window.level = .floating }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if !mode.isEmpty {
@@ -118,29 +127,101 @@ private func stats() -> (Double, UInt64) {
         NSApp.terminate(nil)
     }
 
+    // 获取系统计费物理占用
+    private func phys() -> UInt64 {
+        var usage = rusage_info_v2()
+        let result = withUnsafeMutablePointer(to: &usage) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0)
+            }
+        }
+        guard result == 0 else { exit(9) }
+        return usage.ri_phys_footprint
+    }
+
+    private var gpu: MTLDevice?
+    private var queue: MTLCommandQueue?
+
+    // 测量同一空窗口首次提交的增量
+    private func probe() {
+        print("before", stats().1, phys())
+        guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue() else { exit(10) }
+        gpu = device
+        queue = commands
+        let layer = CAMetalLayer()
+        layer.device = device
+        layer.pixelFormat = .bgra8Unorm
+        layer.maximumDrawableCount = 2
+        layer.framebufferOnly = true
+        let view = sample.root
+        layer.frame = view.bounds
+        layer.drawableSize = view.convertToBacking(view.bounds).size
+        view.wantsLayer = true
+        view.layer?.addSublayer(layer)
+        print("device", stats().1, phys(), layer.drawableSize)
+        guard let frame = layer.nextDrawable(), let command = commands.makeCommandBuffer() else { exit(11) }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = frame.texture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0.08, 0.075, 0.075, 1)
+        guard let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { exit(12) }
+        encoder.endEncoding()
+        command.present(frame)
+        command.commit()
+        command.waitUntilCompleted()
+        guard command.status == .completed else { exit(13) }
+    }
+
     // 预热一秒、空闲一秒、交互四秒
     @objc private func pulse() {
         defer { tick += 1 }
         if tick < -30 { return }
-        guard window.occlusionState.contains(.visible) else { exit(7) }
-        if mode != "bench" { snap(); return }
+        guard window.occlusionState.contains(.visible) else { print("不可见", tick, window.isVisible, window.isMiniaturized); exit(7) }
+        if mode == "metal" {
+            if tick == 0 { probe() }
+            if tick == 30 {
+                print("present", stats().1, phys(), gpu?.currentAllocatedSize ?? 0)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if (mode == "shell" || mode == "solid") && tick == 0 {
+            print(mode, stats().1, phys())
+            NSApp.terminate(nil)
+            return
+        }
+        if mode != "bench" && mode != "shell" && mode != "solid" { snap(); return }
         let (cpu, rss) = stats()
         if tick == -30 { start = cpu }
         if tick == 0 {
             idle = cpu - start
+            idleRSS = rss
+            idleFoot = phys()
             start = cpu
             wall = ProcessInfo.processInfo.systemUptime
         }
         if tick < 0 { return }
-        if tick > 0 { memory.append(rss) }
+        if tick > 0 { memory.append(rss); footprint.append(phys()) }
         if tick == 120 {
             let elapsed = ProcessInfo.processInfo.systemUptime - wall
-            print("\(idle),\(cpu-start),\(memory.sorted()[60]),\(memory.max()!),\(elapsed),\(tick)")
+            print("\(idle),\(cpu-start),\(memory.sorted()[60]),\(memory.max()!),\(elapsed),\(idleRSS),\(idleFoot),\(footprint.sorted()[60]),\(tick)")
             fflush(nil)
             NSApp.terminate(nil)
             return
         }
         model.step(tick)
         sample.apply(model)
+    }
+}
+
+// 测量无控件的标准窗口
+@MainActor public final class Shell: Sample {
+    public let root = NSView()
+    public init() {}
+    // 保持与展示版相同的初始外观
+    public func apply(_ model: Model) {
+        root.window?.appearance = NSAppearance(named: .darkAqua)
+        root.window?.backgroundColor = Theme.dark.canvas
     }
 }

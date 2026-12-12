@@ -5,7 +5,15 @@ import IwmeiUI
 public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     public var root: NSView { self }
     public override var isFlipped: Bool { true }
+    public override var wantsUpdateLayer: Bool { true }
+    // 更新背景色并保留已有图层
+    public override func updateLayer() {
+        let t: Theme = model.light ? .light : .dark
+        layer?.backgroundColor = t.canvas.withAlphaComponent(0.38).cgColor
+        pane.backgroundColor = t.pane.withAlphaComponent(0.92).cgColor
+    }
     private var model = Model()
+    private let pane = CALayer()
     private let home = UI.navsvg("常规", settings: false), edit = UI.navsvg("输入", settings: true)
     private let theme = UI.bttn("浅色模式"), save = UI.bttn("应用", primary: true), reset = UI.bttn("重置")
     private let toggle = UI.tggl("自动同步"), check = UI.chck("保留历史")
@@ -17,6 +25,8 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     // 连接原生控件
     public init() {
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.addSublayer(pane)
         heading.font = .boldSystemFont(ofSize: 22)
         section.font = .boldSystemFont(ofSize: 14)
         for view in [home, edit, theme, heading, card] { addSubview(view) }
@@ -84,18 +94,11 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
         model = next
     }
 
-    // 绘制两栏背景
-    public override func draw(_ dirtyRect: NSRect) {
-        let t: Theme = model.light ? .light : .dark
-        t.canvas.withAlphaComponent(0.38).setFill()
-        bounds.fill()
-        t.pane.withAlphaComponent(0.92).setFill()
-        CGRect(x: 240, y: 0, width: bounds.width-240, height: bounds.height).fill()
-    }
 
     // 排列固定导航和弹性内容
     public override func layout() {
         super.layout()
+        pane.frame = CGRect(x: 240, y: 0, width: max(0, bounds.width-240), height: bounds.height)
         let w = max(448, bounds.width-312)
         home.frame = CGRect(x: 16, y: 32, width: 208, height: 36)
         edit.frame = home.frame.offsetBy(dx: 0, dy: 44)

@@ -26,7 +26,6 @@ extension NSView {
     public static func wndstyl(_ window: NSWindow, _ theme: Theme) {
         window.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
         window.backgroundColor = theme.canvas
-        window.contentView?.needsDisplay = true
     }
 
     // 设置控件可用性
@@ -88,7 +87,11 @@ extension NSView {
         return field
     }
     // 创建卡片
-    public static func crd() -> Surface { Surface(frame: .zero) }
+    public static func crd() -> Surface {
+        let card = Surface(frame: .zero)
+        card.wantsLayer = true
+        return card
+    }
     // 创建状态条
     public static func stts(_ text: String, warning: Bool = false) -> Surface {
         let view = crd()
@@ -111,7 +114,36 @@ public final class Surface: NSView {
     public var input: NSTextField? { didSet { needsDisplay = true } }
     public override var isFlipped: Bool { true }
 
-    // 绘制卡片、输入凹槽或提示
+    public override var wantsUpdateLayer: Bool { message == nil && input == nil }
+    private let face = CALayer()
+    private let glint = CALayer()
+
+    // 复用圆角卡片和顶缘
+    public override func layout() {
+        super.layout()
+        guard wantsUpdateLayer, let layer else { return }
+        if face.superlayer == nil {
+            layer.insertSublayer(face, at: 0)
+            face.addSublayer(glint)
+            face.cornerRadius = 12
+            face.borderWidth = 1
+            face.shadowRadius = 4
+            face.shadowOpacity = 0.15
+            face.shadowOffset = CGSize(width: 0, height: 2)
+        }
+        face.frame = bounds.insetBy(dx: 4, dy: 4)
+        face.shadowPath = CGPath(roundedRect: face.bounds, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        glint.frame = CGRect(x: 12, y: 1, width: max(0, face.bounds.width-24), height: 1.5)
+    }
+
+    // 更新表面色
+    public override func updateLayer() {
+        face.backgroundColor = tone.card.cgColor
+        face.borderColor = tone.line.cgColor
+        glint.backgroundColor = tone.rim.cgColor
+    }
+
+    // 绘制输入凹槽或提示
     public override func draw(_ dirtyRect: NSRect) {
         let t = tone
         if let message {
@@ -124,18 +156,6 @@ public final class Surface: NSView {
             lbl(message, ink, bounds, 28)
         } else if let input {
             box(bounds, 8, t.field, input.currentEditor() != nil ? t.hover : t.line)
-        } else {
-            let rect = bounds.insetBy(dx: 4, dy: 4)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow()
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.15)
-            shadow.shadowBlurRadius = 4
-            shadow.shadowOffset = CGSize(width: 0, height: -2)
-            shadow.set()
-            box(rect, 12, t.card, t.line)
-            NSGraphicsContext.restoreGraphicsState()
-            t.rim.setFill()
-            CGRect(x: 16, y: 5, width: max(0, bounds.width-32), height: 1.5).fill()
         }
     }
 }

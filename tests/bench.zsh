@@ -2,7 +2,7 @@
 # 交替执行同一组可见窗口负载
 set -eu
 cd "${0:A:h:h}"
-print 'pair,app,idle_s,cpu_s,rss_bytes,peak_bytes,wall_s,steps'
+print 'pair,app,idle_s,cpu_s,rss_bytes,peak_bytes,wall_s,idle_rss,idle_phys,active_phys,steps'
 for pair in {1..7}; do
     apps=(demo baseline)
     if (( pair % 2 == 0 )); then apps=(baseline demo); fi
