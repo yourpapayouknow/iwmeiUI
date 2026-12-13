@@ -36,7 +36,8 @@ public enum Theme: Sendable, CaseIterable {
 
     // 仅在系统允许透明时透出窗口后方材质
     @MainActor public func bckdrp(_ window: NSWindow) {
-        let glass = window.contentView is NSVisualEffectView && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let glass = (window.contentView as? Backdrop)?.effect != nil ||
+            (window.contentView is NSVisualEffectView && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
         window.isOpaque = !glass
         window.backgroundColor = glass ? .clear : canvas
     }

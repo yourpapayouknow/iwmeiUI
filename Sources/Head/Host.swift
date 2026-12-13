@@ -7,15 +7,9 @@
         window.isReleasedWhenClosed = false
         window.title = title
         window.contentMinSize = CGSize(width: 760, height: 480)
-        if solid || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-            window.contentView = NSView(frame: rect)
-        } else {
-            let effect = NSVisualEffectView(frame: rect)
-            effect.material = .sidebar
-            effect.blendingMode = .behindWindow
-            effect.state = .active
-            window.contentView = effect
-        }
+        let surface = Backdrop(frame: rect)
+        window.contentView = surface
+        if !solid { surface.follow() }
         view.frame = rect
         view.autoresizingMask = [.width, .height]
         window.contentView?.addSubview(view)
@@ -35,5 +29,60 @@
             }
         }
         return bar
+    }
+}
+
+
+// 背景独立于内容树，切换辅助功能时保留编辑器与第一响应者
+final class Backdrop: NSView {
+    private(set) var effect: NSView?
+
+    // 订阅系统透明度变化
+    func follow() {
+        let workspace = NSWorkspace.shared
+        workspace.notificationCenter.addObserver(self, selector: #selector(sync(_:)),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        refresh(workspace.accessibilityDisplayShouldReduceTransparency)
+    }
+
+    // 读取当前系统设置
+    @objc private func sync(_ note: Notification) {
+        refresh(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+    }
+
+    // 在同一个内容视图下替换材质
+    func refresh(_ reduce: Bool) {
+        guard reduce == (effect != nil) else { return }
+        if reduce {
+            effect?.removeFromSuperview()
+            effect = nil
+        } else {
+            let layerView = Self.material()
+            layerView.frame = bounds
+            layerView.autoresizingMask = [.width, .height]
+            addSubview(layerView, positioned: .below, relativeTo: nil)
+            effect = layerView
+        }
+        if let window {
+            let theme: Theme = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+            theme.bckdrp(window)
+        }
+    }
+
+    // 用旧SDK构建时通过公开的AppKit类名加载原生玻璃
+    static func material(glass: Bool = true) -> NSView {
+        if #available(macOS 26, *), glass,
+           let type = NSClassFromString("NSGlassEffectView") as? NSView.Type {
+            let view = type.init()
+            if view.responds(to: NSSelectorFromString("setCornerRadius:")) {
+                view.setValue(0, forKey: "cornerRadius")
+                return view
+            }
+        }
+        let effect = NSVisualEffectView()
+        effect.material = .sidebar
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        return effect
     }
 }

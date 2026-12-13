@@ -7,7 +7,10 @@ if [[ -z ${IWMEI_TEST_DISPLAY:-} ]]; then
 fi
 cd "${0:A:h:h}"
 print 'pair,app,idle_s,cpu_s,rss_bytes,peak_bytes,wall_s,idle_rss,idle_phys,active_phys,steps'
-for pair in {1..7}; do
+# 默认只跑一对，额外轮次由调用者显式指定
+pairs=${1:-1}
+[[ $pairs == [1-7] ]] || exit 2
+for (( pair=1; pair<=pairs; ++pair )); do
     apps=(demo baseline)
     if (( pair % 2 == 0 )); then apps=(baseline demo); fi
     for app in $apps; do

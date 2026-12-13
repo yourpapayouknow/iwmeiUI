@@ -16,22 +16,26 @@ while IFS=, read -r pair app idle cpu rss peak wall idleRSS idlePhys activePhys 
     done
     (( ++count ))
 done < "${1:?需要样本文件}"
-(( count == 14 )) || exit 6
+(( count > 0 && count % 2 == 0 )) || exit 6
+typeset -i pairs=$((count / 2))
+for (( pair=1; pair<=pairs; ++pair )); do
+    [[ -n ${points[$pair,demo,1]-} && -n ${points[$pair,baseline,1]-} ]] || exit 6
+done
 names=(idle_cpu cpu rss peak wall idle_rss idle_phys active_phys)
 print 'metric,demo,baseline,reduction_pct,wins'
 for i in {1..8}; do
     left=()
     right=()
     wins=0
-    for pair in {1..7}; do
+    for (( pair=1; pair<=pairs; ++pair )); do
         left+=(${points[$pair,demo,$i]})
         right+=(${points[$pair,baseline,$i]})
         if (( left[pair] < right[pair] )); then (( ++wins )); fi
     done
-    # 对七个数值执行插入排序
+    # 对实际完成的配对执行插入排序
     for series in left right; do
         values=("${(@P)series}")
-        for j in {2..7}; do
+        for (( j=2; j<=pairs; ++j )); do
             v=$values[$j]
             k=$j
             while (( k > 1 && values[k-1] > v )); do
@@ -40,7 +44,9 @@ for i in {1..8}; do
             done
             values[$k]=$v
         done
-        if [[ $series == left ]]; then a=$values[4]; else b=$values[4]; fi
+        # 偶数样本取中间两项的均值
+        mid=$(( (values[(pairs+1)/2] + values[(pairs+2)/2]) / 2.0 ))
+        if [[ $series == left ]]; then a=$mid; else b=$mid; fi
     done
     (( b > 0 )) || exit 7
     printf '%s,%s,%s,%.2f,%d\n' "$names[$i]" "$a" "$b" "$((100.0*(1.0-1.0*a/b)))" "$wins"

@@ -140,7 +140,7 @@ public struct Model {
         }
         mark("ordered")
         if !mode.isEmpty {
-            Timer.scheduledTimer(timeInterval: 1.0/30, target: self, selector: #selector(pulse), userInfo: nil, repeats: true)
+            Timer.scheduledTimer(timeInterval: 1.0/30, target: self, selector: #selector(pulse(_:)), userInfo: nil, repeats: true)
         }
     }
 
@@ -172,8 +172,8 @@ public struct Model {
         autoreleasepool { ClearPass.draw(layer, commands) }
     }
 
-    // 预热一秒、空闲一秒、交互四秒
-    @objc private func pulse() {
+    // 预热和空闲各一秒，主屏换色后延长停留
+    @objc private func pulse(_ timer: Timer) {
         defer { tick += 1 }
         if tick < -30 { return }
         guard window.occlusionState.contains(.visible) else { print("不可见", tick, window.isVisible, window.isMiniaturized); exit(7) }
@@ -220,8 +220,13 @@ public struct Model {
             NSApp.terminate(nil)
             return
         }
+        let previous = model.light
         model.step(tick)
         sample.apply(model)
+        // 两个进程使用相同的操作序列和换色间隔
+        if primary && previous != model.light {
+            timer.fireDate = Date(timeIntervalSinceNow: 1.2)
+        }
     }
 }
 

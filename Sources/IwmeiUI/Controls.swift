@@ -47,6 +47,7 @@ extension NSView {
         let button = bttn(title)
         button.kind = .nav
         button.image = image
+        button.setAccessibilityLabel(title)
         return button
     }
 
@@ -226,6 +227,17 @@ public final class Button: NSButton {
     var kind: Kind = .secondary
     private var hover = false
     private var area: NSTrackingArea?
+
+    // 键盘焦点包围整行，避免系统按模板图标形状描边
+    public override var focusRingMaskBounds: NSRect {
+        kind == .nav ? bounds : super.focusRingMaskBounds
+    }
+
+    // 复用导航行的圆角轮廓
+    public override func drawFocusRingMask() {
+        guard kind == .nav else { super.drawFocusRingMask(); return }
+        NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
+    }
 
     // 更新悬浮区域
     public override func updateTrackingAreas() {

@@ -25,6 +25,7 @@ import IwmeiUI
     for settings in [true, false] {
         let nav = UI.navsvg("分类", settings: settings)
         #expect(nav.image != nil)
+        #expect(nav.accessibilityLabel() == "分类")
         UI.navsel(nav, true)
         #expect(nav.state == .on)
         UI.navsel(nav, false)
