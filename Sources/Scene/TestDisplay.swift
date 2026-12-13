@@ -1,19 +1,19 @@
-// 仅在指定的独立扩展屏上执行可见测试
+// 仅在显式指定的屏幕上执行可见测试
 import Head
 
 enum TestDisplay {
-    // 排除主屏、镜像、离线和非活动显示器
+    // 主屏需单独授权，排除镜像和离线显示器
     static func allowed(_ id: CGDirectDisplayID, main: CGDirectDisplayID,
-                        active: Bool, online: Bool, mirrored: Bool) -> Bool {
-        id != 0 && main != 0 && id != main && active && online && !mirrored
+                        active: Bool, online: Bool, mirrored: Bool, primary: Bool = false) -> Bool {
+        id != 0 && main != 0 && (primary ? id == main : id != main) && active && online && !mirrored
     }
 
     // 通过系统显示器编号定位目标
-    @MainActor static func screen(_ id: CGDirectDisplayID) -> NSScreen? {
+    @MainActor static func screen(_ id: CGDirectDisplayID, primary: Bool) -> NSScreen? {
         guard let screen = NSScreen.screens.first(where: {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
         }), allowed(id, main: CGMainDisplayID(), active: CGDisplayIsActive(id) != 0,
-                    online: CGDisplayIsOnline(id) != 0, mirrored: CGDisplayIsInMirrorSet(id) != 0)
+                    online: CGDisplayIsOnline(id) != 0, mirrored: CGDisplayIsInMirrorSet(id) != 0, primary: primary)
         else { return nil }
         return screen
     }

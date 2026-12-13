@@ -2,7 +2,7 @@
 # 交替执行同一组可见窗口负载
 set -eu
 if [[ -z ${IWMEI_TEST_DISPLAY:-} ]]; then
-    print -u2 '请指定独立扩展屏编号 IWMEI_TEST_DISPLAY'
+    print -u2 '请将 IWMEI_TEST_DISPLAY 设为扩展屏编号或 main'
     exit 16
 fi
 cd "${0:A:h:h}"

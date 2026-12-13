@@ -3,6 +3,9 @@
 import Testing
 
 @Test func screens() {
+    #expect(TestDisplay.allowed(1, main: 1, active: true, online: true, mirrored: false, primary: true))
+    #expect(!TestDisplay.allowed(1, main: 2, active: true, online: true, mirrored: false, primary: true))
+    #expect(!TestDisplay.allowed(1, main: 1, active: true, online: true, mirrored: true, primary: true))
     #expect(TestDisplay.allowed(2, main: 1, active: true, online: true, mirrored: false))
     #expect(!TestDisplay.allowed(1, main: 1, active: true, online: true, mirrored: false))
     #expect(!TestDisplay.allowed(0, main: 1, active: true, online: true, mirrored: false))

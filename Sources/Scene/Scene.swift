@@ -72,17 +72,18 @@ private func stats() -> (Double, UInt64) {
     private var footprint = [UInt64]()
     private var mode = ""
     private var destination: CGDirectDisplayID?
+    private var primary = false
 
     // 自动测试没有安全的扩展屏时立即退出
     private func abortTest() -> Never {
         window?.orderOut(nil)
-        FileHandle.standardError.write(Data("自动测试需要通过 IWMEI_TEST_DISPLAY 指定独立非主屏。\n".utf8))
+        FileHandle.standardError.write(Data("请通过 IWMEI_TEST_DISPLAY 指定可用扩展屏编号或 main。\n".utf8))
         exit(16)
     }
 
     // 重新检查实际窗口位置及显示器连接
     @objc private func checkScreen(_ note: Notification? = nil) {
-        guard let id = destination, let screen = TestDisplay.screen(id),
+        guard let id = destination, let screen = TestDisplay.screen(id, primary: primary),
               screen.visibleFrame.contains(window.frame), window.screen == screen else {
             abortTest()
         }
@@ -127,8 +128,10 @@ private func stats() -> (Double, UInt64) {
         if mode.isEmpty {
             app.setActivationPolicy(.regular)
         } else {
-            guard let value = ProcessInfo.processInfo.environment["IWMEI_TEST_DISPLAY"],
-                  let id = CGDirectDisplayID(value), TestDisplay.screen(id) != nil,
+            guard let value = ProcessInfo.processInfo.environment["IWMEI_TEST_DISPLAY"] else { runner.abortTest() }
+            runner.primary = value == "main"
+            guard let id = runner.primary ? CGMainDisplayID() : CGDirectDisplayID(value),
+                  TestDisplay.screen(id, primary: runner.primary) != nil,
                   app.setActivationPolicy(.accessory) else { runner.abortTest() }
             runner.destination = id
         }
@@ -141,7 +144,7 @@ private func stats() -> (Double, UInt64) {
 
     // 按启动边界记录物理占用
     private func mark(_ stage: String) {
-        if mode == "stages" { print(stage, phys(), separator: ",") }
+        if mode == "stages" || mode == "profile" { print(stage, phys(), separator: ",") }
     }
 
     // 安装应用与编辑菜单
@@ -170,7 +173,7 @@ private func stats() -> (Double, UInt64) {
         sample.apply(model)
         mark("theme")
         if let id = destination {
-            guard let screen = TestDisplay.screen(id),
+            guard let screen = TestDisplay.screen(id, primary: primary),
                   let origin = TestDisplay.origin(window.frame.size, in: screen.visibleFrame) else { abortTest() }
             window.setFrameOrigin(origin)
             checkScreen()
@@ -255,6 +258,12 @@ private func stats() -> (Double, UInt64) {
         defer { tick += 1 }
         if tick < -30 { return }
         guard window.occlusionState.contains(.visible) else { print("不可见", tick, window.isVisible, window.isMiniaturized); exit(7) }
+        // 同一界面持续静置，供外部读取内存分类
+        if mode == "profile" {
+            if tick % 30 == 0 { mark("second-\(tick / 30 + 2)") }
+            if tick == 240 { NSApp.terminate(nil) }
+            return
+        }
         if mode == "stages" {
             if tick == -30 { mark("visible") }
             if tick == 0 { mark("idle"); NSApp.terminate(nil) }
@@ -304,6 +313,6 @@ private func stats() -> (Double, UInt64) {
     // 保持与展示版相同的初始外观
     public func apply(_ model: Model) {
         root.window?.appearance = NSAppearance(named: .darkAqua)
-        root.window?.backgroundColor = Theme.dark.canvas
+        if let window = root.window { Theme.dark.bckdrp(window) }
     }
 }
