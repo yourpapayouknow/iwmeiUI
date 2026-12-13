@@ -5,18 +5,12 @@ import IwmeiUI
 public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     public var root: NSView { self }
     public override var isFlipped: Bool { true }
-    public override var wantsUpdateLayer: Bool { true }
-    // 更新背景色并保留已有图层
-    public override func updateLayer() {
-        let t: Theme = model.light ? .light : .dark
-        layer?.backgroundColor = t.wash.cgColor
-        pane.backgroundColor = t.panel.cgColor
-    }
     private var model = Model()
-    private let pane = CALayer()
     private let home = UI.navsvg("常规", settings: false), edit = UI.navsvg("输入", settings: true)
     private let theme = UI.bttn("浅色模式"), save = UI.bttn("应用", primary: true), reset = UI.bttn("重置")
     private let toggle = UI.tggl("自动同步"), check = UI.chck("保留历史")
+    private lazy var options = UI.row([toggle, check])
+    private lazy var actions = UI.row([save, reset])
     private let card = UI.crd(), status = UI.stts("已就绪")
     private lazy var slot = UI.slot(input)
     private let input = UI.txtin("项目名称")
@@ -26,23 +20,26 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     // 连接原生控件
     public init() {
         super.init(frame: .zero)
-        wantsLayer = true
-        layer?.addSublayer(pane)
         heading.font = .boldSystemFont(ofSize: 22)
         section.font = .boldSystemFont(ofSize: 14)
-        for view in [home, edit, theme, heading, card] { addSubview(view) }
-        for view in [section, save, reset, toggle, check, status, slot] { card.addSubview(view) }
+        theme.widthAnchor.constraint(equalToConstant: 112).isActive = true
+        section.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        let content = UI.column([section, options, actions, status, slot], in: card)
+        content.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 8, right: 0)
+        content.setCustomSpacing(12, after: options)
+        content.setCustomSpacing(20, after: actions)
+        UI.sidebar(in: self, items: [home, edit], title: heading, trailing: theme, pages: [card])
         input.delegate = self
         for button in [home, edit, theme, save, reset, toggle, check] {
-            button.target = self
-            button.action = #selector(act(_:))
+            UI.on(button, self) { gallery, sender in gallery.act(sender) }
         }
+        showPage(false)
     }
     // 禁止归档初始化
     required init?(coder: NSCoder) { nil }
 
     // 处理原生动作
-    @objc private func act(_ sender: Button) {
+    private func act(_ sender: Button) {
         var next = model
         switch sender {
         case home: next.settings = false
@@ -81,41 +78,21 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
             input.placeholderAttributedString = NSAttributedString(string: "项目名称", attributes: [.foregroundColor: t.muted])
             card.needsDisplay = true
             slot.needsDisplay = true
-            needsDisplay = true
         }
-        if initial || next.settings != model.settings {
-            UI.pages([(home, [save, reset, toggle, check, status]), (edit, [slot])],
-                     selected: next.settings ? edit : home)
-            section.stringValue = next.settings ? "基本信息" : "工作区"
-            needsLayout = true
-        }
+        if initial || next.settings != model.settings { showPage(next.settings) }
         if initial || next.enabled != model.enabled { toggle.state = next.enabled ? .on : .off }
         if initial || next.checked != model.checked { check.state = next.checked ? .on : .off }
-        if next.text != model.text { input.stringValue = next.text }
+        var applied = next
+        if next.text != model.text, !UI.sync(input, text: next.text) { applied.text = input.stringValue }
         if initial || next.warning != model.warning {
             status.message = next.warning ? "请确认更改" : "已就绪"
             status.warning = next.warning
         }
-        model = next
+        model = applied
     }
 
-
-    // 排列固定导航和弹性内容
-    public override func layout() {
-        super.layout()
-        pane.frame = CGRect(x: 240, y: 0, width: max(0, bounds.width-240), height: bounds.height)
-        let w = max(448, bounds.width-312)
-        home.frame = CGRect(x: 16, y: 32, width: 208, height: 36)
-        edit.frame = home.frame.offsetBy(dx: 0, dy: 44)
-        heading.frame = CGRect(x: 276, y: 32, width: 200, height: 32)
-        theme.frame = CGRect(x: bounds.width-148, y: 28, width: 112, height: 36)
-        card.frame = CGRect(x: 272, y: 84, width: w+8, height: model.settings ? 116 : 216)
-        section.frame = CGRect(x: 20, y: 20, width: 200, height: 20)
-        toggle.frame = CGRect(x: 20, y: 48, width: 132, height: 34)
-        check.frame = CGRect(x: 160, y: 48, width: 132, height: 34)
-        save.frame = CGRect(x: 20, y: 96, width: 96, height: 36)
-        reset.frame = save.frame.offsetBy(dx: 104, dy: 0)
-        status.frame = CGRect(x: 20, y: 152, width: w-32, height: 36)
-        slot.frame = CGRect(x: 20, y: 52, width: w-32, height: 38)
+    private func showPage(_ settings: Bool) {
+        UI.pages([(home, [options, actions, status]), (edit, [slot])], selected: settings ? edit : home)
+        section.stringValue = settings ? "基本信息" : "工作区"
     }
 }

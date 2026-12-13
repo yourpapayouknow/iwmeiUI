@@ -2,17 +2,29 @@
 @MainActor public enum Host {
     // 设置标准窗口与可降级材质
     public static func wnd(_ view: NSView, title: String = "iwmeiUI", solid: Bool = false) -> NSWindow {
+        wnd(view, title: title, solid: solid, unifiedTitlebar: false)
+    }
+
+    /// 融合标题栏时背景铺满窗口，交互内容须避开系统安全区边缘。
+    public static func wnd(_ view: NSView, title: String = "iwmeiUI", solid: Bool = false,
+                           unifiedTitlebar: Bool) -> NSWindow {
         let rect = CGRect(x: 0, y: 0, width: 1080, height: 620)
-        let window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+        if unifiedTitlebar { style.insert(.fullSizeContentView) }
+        let window = NSWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.title = title
+        if unifiedTitlebar {
+            window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
+        }
         window.contentMinSize = CGSize(width: 760, height: 480)
         let surface = Backdrop(frame: rect)
         window.contentView = surface
-        if !solid { surface.follow() }
-        view.frame = rect
+        if solid { surface.refresh(true) } else { surface.follow() }
+        view.frame = surface.bounds
         view.autoresizingMask = [.width, .height]
-        window.contentView?.addSubview(view)
+        surface.addSubview(view)
         window.center()
         return window
     }
@@ -52,11 +64,10 @@ final class Backdrop: NSView {
 
     // 在同一个内容视图下替换材质
     func refresh(_ reduce: Bool) {
-        guard reduce == (effect != nil) else { return }
         if reduce {
             effect?.removeFromSuperview()
             effect = nil
-        } else {
+        } else if effect == nil {
             let layerView = Self.material()
             layerView.frame = bounds
             layerView.autoresizingMask = [.width, .height]
