@@ -62,6 +62,16 @@ extension NSView {
         button.needsDisplay = true
     }
 
+    // 切换分类时保留各页视图和输入状态
+    public static func pages(_ items: [(Button, [NSView])], selected: Button) {
+        guard items.contains(where: { $0.0 === selected }) else { return }
+        for (button, views) in items {
+            let active = button === selected
+            navsel(button, active)
+            for view in views { view.isHidden = !active }
+        }
+    }
+
     // 创建选择控件
     private static func choice(_ title: String, _ kind: Button.Kind) -> Button {
         let button = bttn(title)
@@ -86,6 +96,13 @@ extension NSView {
         field.usesSingleLineMode = true
         return field
     }
+    // 包装已有编辑器，保留调用方的输入代理
+    public static func slot(_ field: NSTextField) -> Surface {
+        let view = crd()
+        view.input = field
+        return view
+    }
+
     // 创建卡片
     public static func crd() -> Surface {
         let card = Surface(frame: .zero)
@@ -111,7 +128,35 @@ public final class Surface: NSView {
         }
     }
     public var warning = false { didSet { needsDisplay = true } }
-    public var input: NSTextField? { didSet { needsDisplay = true } }
+    public var input: NSTextField? {
+        didSet {
+            guard oldValue !== input else { return }
+            editing = input?.currentEditor() != nil
+            let center = NotificationCenter.default
+            let events = [NSControl.textDidBeginEditingNotification, NSControl.textDidEndEditingNotification]
+            if let oldValue {
+                for event in events { center.removeObserver(self, name: event, object: oldValue) }
+                if oldValue.superview === self { oldValue.removeFromSuperview() }
+            }
+            if let input {
+                addSubview(input)
+                for event in events {
+                    center.addObserver(self, selector: #selector(fcs(_:)), name: event, object: input)
+                }
+            }
+            needsLayout = true
+            needsDisplay = true
+        }
+    }
+
+    public private(set) var editing = false
+
+    // 跟随共享编辑器的焦点变化
+    @objc private func fcs(_ note: Notification) {
+        editing = note.name == NSControl.textDidBeginEditingNotification
+        needsDisplay = true
+    }
+
     public override var isFlipped: Bool { true }
 
     public override var wantsUpdateLayer: Bool { message == nil && input == nil }
@@ -122,7 +167,14 @@ public final class Surface: NSView {
     // 复用圆角卡片和顶缘
     public override func layout() {
         super.layout()
-        guard wantsUpdateLayer, let layer else { return }
+        if let input {
+            input.frame = CGRect(x: 12, y: 9, width: max(0, bounds.width-24), height: max(0, bounds.height-18))
+        }
+        guard wantsUpdateLayer, let layer else {
+            face.removeFromSuperlayer()
+            depth.removeFromSuperlayer()
+            return
+        }
         if face.superlayer == nil {
             layer.insertSublayer(depth, at: 0)
             layer.insertSublayer(face, above: depth)
@@ -163,8 +215,8 @@ public final class Surface: NSView {
             let ink = t == .light ? t.text : (warning ? t.primary : t.hover)
             box(CGRect(x: 12, y: 14, width: 8, height: 8), 4, ink)
             lbl(message, ink, bounds, 28)
-        } else if let input {
-            box(bounds, 8, t.inset, input.currentEditor() != nil ? t.hover : (t == .dark ? t.line : t.muted))
+        } else if input != nil {
+            box(bounds, 8, t.inset, editing ? t.hover : (t == .dark ? t.line : t.muted))
         }
     }
 }

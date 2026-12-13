@@ -1,29 +1,6 @@
 // 共享对照场景的原生窗口
 @_exported import Head
-@MainActor public enum Scene {
-    // 设置标准窗口与可降级材质
-    public static func wnd(_ view: NSView, solid: Bool = false) -> NSWindow {
-        let rect = CGRect(x: 0, y: 0, width: 1080, height: 620)
-        let window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.title = "iwmeiUI"
-        window.contentMinSize = CGSize(width: 760, height: 480)
-        if solid || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-            window.contentView = NSView(frame: rect)
-        } else {
-            let effect = NSVisualEffectView(frame: rect)
-            effect.material = .sidebar
-            effect.blendingMode = .behindWindow
-            effect.state = .active
-            window.contentView = effect
-        }
-        view.frame = rect
-        view.autoresizingMask = [.width, .height]
-        window.contentView?.addSubview(view)
-        window.center()
-        return window
-    }
-}
+public typealias Scene = Host
 
 // 定义两端共享的状态变更序列
 public struct Model {
@@ -88,7 +65,7 @@ public struct Model {
             bytes.append(phys())
             guard app.setActivationPolicy(.accessory), !app.isActive else { exit(14) }
             bytes.append(phys())
-            runner.menu()
+            NSApp.mainMenu = Host.menu()
             bytes.append(phys())
             runner.sample = build()
             bytes.append(phys())
@@ -135,24 +112,10 @@ public struct Model {
         if mode == "stages" || mode == "profile" { print(stage, phys(), separator: ",") }
     }
 
-    // 安装应用与编辑菜单
-    private func menu() {
-        let bar = NSMenu()
-        for (name, items) in [("应用", [("退出", "terminate:", "q")]),
-                              ("编辑", [("撤销", "undo:", "z"), ("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")])] {
-            let sub = NSMenu(title: name)
-            bar.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = sub
-            for (title, action, key) in items {
-                sub.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
-            }
-        }
-        NSApp.mainMenu = bar
-    }
-
     // 展示窗口并按需启动时钟
     public func applicationDidFinishLaunching(_ notification: Notification) {
         mark("launched")
-        menu()
+        NSApp.mainMenu = Host.menu()
         mark("menu")
         window = Scene.wnd(sample.root, solid: mode == "solid")
         mark("window")

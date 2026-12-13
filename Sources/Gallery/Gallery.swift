@@ -17,7 +17,8 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     private let home = UI.navsvg("常规", settings: false), edit = UI.navsvg("输入", settings: true)
     private let theme = UI.bttn("浅色模式"), save = UI.bttn("应用", primary: true), reset = UI.bttn("重置")
     private let toggle = UI.tggl("自动同步"), check = UI.chck("保留历史")
-    private let card = UI.crd(), status = UI.stts("已就绪"), slot = UI.crd()
+    private let card = UI.crd(), status = UI.stts("已就绪")
+    private lazy var slot = UI.slot(input)
     private let input = UI.txtin("项目名称")
     private let heading = NSTextField(labelWithString: "偏好设置")
     private let section = NSTextField(labelWithString: "工作区")
@@ -31,8 +32,6 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
         section.font = .boldSystemFont(ofSize: 14)
         for view in [home, edit, theme, heading, card] { addSubview(view) }
         for view in [section, save, reset, toggle, check, status, slot] { card.addSubview(view) }
-        slot.addSubview(input)
-        slot.input = input
         input.delegate = self
         for button in [home, edit, theme, save, reset, toggle, check] {
             button.target = self
@@ -59,14 +58,19 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
     }
     // 保留输入法编辑状态
     public func controlTextDidChange(_ obj: Notification) { model.text = input.stringValue }
-    // 显示焦点
-    public func controlTextDidBeginEditing(_ obj: Notification) { slot.needsDisplay = true }
-    // 清除焦点
-    public func controlTextDidEndEditing(_ obj: Notification) { slot.needsDisplay = true }
+    // 每次挂载到新窗口时同步已有状态
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { apply(model, initial: true) }
+    }
 
     // 按变化刷新视图
     public func apply(_ next: Model) {
-        let initial = window?.appearance == nil
+        apply(next, initial: false)
+    }
+
+    // 首次挂载不依赖宿主是否预设外观
+    private func apply(_ next: Model, initial: Bool) {
         if initial || next.light != model.light, let window {
             let t: Theme = next.light ? .light : .dark
             UI.wndstyl(window, t)
@@ -80,11 +84,9 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
             needsDisplay = true
         }
         if initial || next.settings != model.settings {
-            UI.navsel(home, !next.settings)
-            UI.navsel(edit, next.settings)
-            for view in [save, reset, toggle, check, status] { view.isHidden = next.settings }
+            UI.pages([(home, [save, reset, toggle, check, status]), (edit, [slot])],
+                     selected: next.settings ? edit : home)
             section.stringValue = next.settings ? "基本信息" : "工作区"
-            slot.isHidden = !next.settings
             needsLayout = true
         }
         if initial || next.enabled != model.enabled { toggle.state = next.enabled ? .on : .off }
@@ -115,6 +117,5 @@ public final class Gallery: NSView, Sample, NSTextFieldDelegate {
         reset.frame = save.frame.offsetBy(dx: 104, dy: 0)
         status.frame = CGRect(x: 20, y: 152, width: w-32, height: 36)
         slot.frame = CGRect(x: 20, y: 52, width: w-32, height: 38)
-        input.frame = CGRect(x: 12, y: 9, width: w-56, height: 20)
     }
 }
