@@ -13,3 +13,6 @@ build/
 *.iws
 *.ipr
 out/
+
+# Rust build output
+/target/

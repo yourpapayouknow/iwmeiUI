@@ -1,0 +1,80 @@
+import { Theme } from "../theme.slint";
+
+// A host-supplied frame and gestures, deliberately independent of the renderer.
+// Distances are signed logical pixels; the host decides how to snap and animate.
+export component CoverFlowView inherits Rectangle {
+    in property <image> source;
+    in property <bool> enabled: true;
+    in property <string> label;
+    in property <length> click-threshold: 3px;
+    out property <bool> dragging: gesture.tracking;
+    callback drag-started();
+    callback dragged(float);
+    callback drag-ended(float);
+    callback cancelled();
+    callback scrolled(float);
+    callback clicked(float);
+
+    preferred-width: 360px;
+    preferred-height: 274px;
+    background: Theme.bg;
+    clip: true;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-role: image;
+    changed enabled => {
+        if !root.enabled && gesture.tracking {
+            gesture.tracking = false;
+            root.cancelled();
+        }
+    }
+    Image {
+        source: root.source;
+        width: parent.width; height: parent.height;
+        image-fit: contain;
+    }
+    gesture := TouchArea {
+        enabled: root.enabled;
+        property <bool> tracking: false;
+        property <length> last-x;
+        property <length> travel;
+        moved => {
+            if self.tracking && self.pressed {
+                let dx = self.mouse-x - self.last-x;
+                self.last-x = self.mouse-x;
+                self.travel += abs(dx);
+                root.dragged(dx / 1px);
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.cancel && self.tracking {
+                self.tracking = false;
+                root.cancelled();
+            } else if event.button == PointerEventButton.left {
+                if event.kind == PointerEventKind.down {
+                    self.tracking = true;
+                    self.last-x = self.mouse-x;
+                    self.travel = 0px;
+                    root.drag-started();
+                } else if event.kind == PointerEventKind.up && self.tracking {
+                    self.tracking = false;
+                    let dx = self.mouse-x - self.last-x;
+                    if dx != 0px { root.dragged(dx / 1px); }
+                    root.drag-ended((self.mouse-x - self.pressed-x) / 1px);
+                    if self.travel + abs(dx) <= root.click-threshold
+                            && abs(self.mouse-y - self.pressed-y) <= root.click-threshold
+                            && self.mouse-x >= 0px && self.mouse-x < self.width
+                            && self.mouse-y >= 0px && self.mouse-y < self.height {
+                        root.clicked(self.mouse-x / 1px);
+                    }
+                }
+            }
+        }
+        scroll-event(event) => {
+            if !root.enabled { return reject; }
+            let delta = event.delta-y != 0px ? event.delta-y : event.delta-x;
+            root.scrolled(delta / 1px);
+            return accept;
+        }
+    }
+}

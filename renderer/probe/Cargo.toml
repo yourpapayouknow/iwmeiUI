@@ -1,0 +1,22 @@
+# A separate root: Cargo ignores [patch] in dependencies.
+[workspace]
+resolver = "3"
+
+[package]
+name = "iwmeiui-renderer-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-only"
+publish = false
+
+[[test]]
+name = "repaint"
+path = "repaint.rs"
+
+[dev-dependencies]
+slint = { version = "=1.18.1", default-features = false, features = ["std", "renderer-software", "compat-1-18"] }
+i-slint-renderer-software = { version = "=1.18.1", features = ["testing"] }
+
+[patch.crates-io]
+i-slint-renderer-software = { path = "../build/i-slint-renderer-software-1.18.1" }

@@ -1,0 +1,46 @@
+import { Theme } from "../theme.slint";
+import { ActionArea } from "action-area.slint";
+
+export component Segment inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> selected;
+    in property <bool> enabled: true;
+    callback picked(int);
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: radio-group;
+    accessible-enabled: root.enabled;
+
+    // Preserve the original three 61px slots at 185px; allow any label count.
+    private property <length> slot: max(0px, root.width - 2px) / max(1, labels.length);
+    width: 2px + max(1, labels.length) * 61px; height: 26px; border-radius: 13px;
+    background: Theme.rail; border-width: 1px; border-color: Theme.rail-edge;
+    for label[index] in root.labels : Rectangle {
+        x: index * root.slot + 1px; y: 1px; width: root.slot; height: 24px;
+        if index == root.selected : Rectangle {
+            y: 1px; width: parent.width; height: parent.height; border-radius: 12px;
+            background: Theme.cyan-lip;
+        }
+        if index == root.selected : Rectangle {
+            width: parent.width; height: parent.height; border-radius: 12px;
+            background: Theme.cyan-btn; border-width: 1px; border-color: Theme.cyan-edge;
+        }
+        Text {
+            width: parent.width; height: parent.height;
+            text: label; overflow: elide; accessible-role: none;
+            color: index == root.selected ? Theme.on-active : Theme.muted;
+            font-size: 10px;
+            font-weight: index == root.selected ? 600 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        ActionArea {
+            enabled: root.enabled; radius: 12px;
+            clicked => { root.picked(index); }
+        }
+        accessible-role: radio-button; accessible-label: label;
+        accessible-enabled: root.enabled;
+        accessible-checkable: true; accessible-checked: index == root.selected;
+        accessible-item-index: index;
+        accessible-action-default => { if root.enabled { root.picked(index); } }
+    }
+}

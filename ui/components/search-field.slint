@@ -1,0 +1,67 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { RoundIcon } from "round-icon.slint";
+
+export component SearchField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder: "Search";
+    in property <string> clear-label: "Clear";
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+
+    preferred-width: 318px; min-width: 80px; height: 30px;
+    border-radius: self.height / 2;
+    background: Theme.rail;
+    border-width: root.has-focus ? 2px : 1.4px;
+    border-color: Theme.active;
+    opacity: root.enabled ? 1 : 0.45;
+    forward-focus: input;
+    Rectangle {
+        x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+        border-radius: self.height / 2; background: Theme.card;
+    }
+    Image {
+        x: 10px; width: 18px; height: 18px; colorize: Theme.muted;
+        source: Icons.search; accessible-role: none;
+    }
+    TouchArea { enabled: root.enabled; mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    Rectangle {
+        x: 38px; y: 2px; height: max(1px, parent.height - 4px);
+        width: max(1px, parent.width - self.x - (root.text == "" ? 12px : 34px));
+        clip: true;
+        Text {
+            text: (root.text == "" && input.preedit-text == "") ? root.placeholder : "";
+            width: parent.width; height: parent.height;
+            color: Theme.muted; font-size: 11px; overflow: elide;
+            vertical-alignment: center; accessible-role: none;
+        }
+        input := TextInput {
+            // Keep the caret visible without letting long queries cover the clear button.
+            private property <length> scroll-x;
+            x: clamp(-self.scroll-x, parent.width - self.width - self.text-cursor-width, 0px);
+            width: max(parent.width - self.text-cursor-width, self.preferred-width);
+            height: parent.height;
+            enabled: root.enabled; single-line: true;
+            vertical-alignment: center; font-size: 11px; color: Theme.ink;
+            accessible-label: root.placeholder;
+            accessible-placeholder-text: root.placeholder;
+            cursor-position-changed(position) => {
+                self.scroll-x = max(0px, clamp(self.scroll-x,
+                    position.x + self.text-cursor-width - parent.width, position.x));
+            }
+            accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
+        }
+    }
+    if root.text != "" : RoundIcon {
+        x: root.width - self.width - 9px; icon-size: 10px;
+        enabled: root.enabled; icon: Icons.close; label: root.clear-label;
+        clicked => {
+            root.text = "";
+            input.focus();
+            root.edited("");
+        }
+    }
+}

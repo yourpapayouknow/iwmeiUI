@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["examples/gallery", "coverflow"]
+default-members = [".", "examples/gallery", "coverflow"]
+
+[package]
+name = "iwmeiui-slint"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "A Slint component library with tactile controls, light and dark palettes, and a Rust build helper"
+repository = "https://github.com/yourpapayouknow/iwmeiUI"
+license = "AGPL-3.0-only"
+include = ["src/**", "ui/**", "tests/**", "LICENSE", "LICENSES/**", "README.md", "Cargo.toml"]
+
+[dependencies]
+slint-build = "=1.18.1"
+
+[workspace.dependencies]
+slint = { version = "=1.18.1", default-features = false, features = [
+    "std", "backend-winit", "renderer-software", "software-renderer-path",
+    "accessibility", "compat-1-18",
+] }
+
+[dev-dependencies]
+slint.workspace = true

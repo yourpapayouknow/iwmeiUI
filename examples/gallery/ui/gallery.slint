@@ -1,0 +1,206 @@
+import {
+    Theme, Icons, FolderTabs, SearchField, ListRow, EmptyState, SettingsRow,
+    MenuPanel, Segment, Switch, CheckRow, SeekBar, IconButton, RoundIcon,
+    TextButton, PillButton, DialogCard
+} from "@iwmeiui";
+export { Theme }
+
+struct Sample { title: string, key: string, glyph: image }
+
+// All interaction stays in the host. The components only report user intent.
+export component Gallery inherits Window {
+    title: "iwmeiUI · 图标工作台";
+    width: 656px;
+    height: 410px;
+    background: Theme.bg;
+    default-font-size: 12px;
+
+    in-out property <int> page: 0;
+    in-out property <int> selected-index: 0;
+    in-out property <int> scale-percent: 100;
+    in-out property <bool> show-grid: true;
+    in-out property <bool> show-label: true;
+    in-out property <int> style-index: 2;
+    in-out property <int> presses: 0;
+    in-out property <string> query;
+    in-out property <bool> confirming: false;
+    private property <[Sample]> samples: [
+        { title: "调色板", key: "palette", glyph: Icons.palette },
+        { title: "文件夹", key: "folder", glyph: Icons.folder },
+        { title: "显示器", key: "monitor", glyph: Icons.monitor },
+        { title: "收藏", key: "heart", glyph: Icons.heart },
+        { title: "搜索", key: "search", glyph: Icons.search },
+        { title: "下载", key: "download", glyph: Icons.download }
+    ];
+    private property <Sample> item: samples[selected-index];
+
+    function reset-preview() {
+        root.selected-index = 0;
+        root.scale-percent = 100;
+        root.show-grid = true;
+        root.show-label = true;
+        root.style-index = 2;
+        root.presses = 0;
+        root.query = "";
+        root.confirming = false;
+    }
+
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: 44px; background: Theme.header;
+        Rectangle { x: 18px; y: 18px; width: 9px; height: 9px; border-radius: 5px; background: Theme.orange; }
+        Text {
+            x: 34px; text: "iwmeiUI"; font-size: 17px; font-weight: 700;
+            color: Theme.ink; vertical-alignment: center;
+        }
+        FolderTabs {
+            enabled: !root.confirming;
+            x: 142px; y: 2px; width: 124px; labels: ["图标", "外观"]; selected: root.page;
+            picked(index) => { root.page = index; }
+        }
+        Segment {
+            enabled: !root.confirming;
+            x: parent.width - self.width - 16px; y: 9px; width: 185px; labels: ["跟随系统", "浅色", "深色"];
+            selected: Theme.mode;
+            picked(index) => { Theme.mode = index; }
+        }
+    }
+
+    if root.page == 0 : Rectangle {
+        x: 16px; y: 60px; width: 254px; height: 334px;
+        SearchField {
+            enabled: !root.confirming;
+            x: 0; y: 0; width: parent.width; height: 32px;
+            placeholder: "按名称或英文前缀搜索"; clear-label: "清空搜索";
+            text <=> root.query;
+        }
+        results := VerticalLayout {
+            x: 0; y: 40px; width: parent.width; height: self.preferred-height;
+            for entry[i] in root.samples : Rectangle {
+                private property <bool> matches: entry.title.starts-with(root.query)
+                    || entry.key.starts-with(root.query.to-lowercase());
+                height: self.matches ? 49px : 0px;
+                if self.matches : ListRow {
+                    enabled: !root.confirming;
+                    width: parent.width; title: entry.title; subtitle: "Icons." + entry.key;
+                    thumbnail: entry.glyph; thumbnail-ink: Theme.icon; thumbnail-padding: 6px;
+                    active: i == root.selected-index;
+                    clicked => { root.selected-index = i; root.presses = 0; }
+                }
+            }
+        }
+        if results.height == 0px : EmptyState {
+            x: 0; y: 62px; width: parent.width; height: 206px;
+            illustration: Icons.search; illustration-ink: Theme.muted;
+            title: "没有匹配的图标"; description: "试试 palette 或调色板";
+        }
+    }
+
+    if root.page == 1 : Rectangle {
+        x: 16px; y: 60px; width: 254px; height: 334px;
+        SettingsRow {
+            x: 0; y: 0; width: parent.width; height: 54px;
+            icon: Icons.monitor; label: "参考网格"; control-width: 40px;
+            Switch {
+                enabled: !root.confirming;
+                label: "参考网格"; checked: root.show-grid;
+                toggled => { root.show-grid = !root.show-grid; }
+            }
+        }
+        MenuPanel {
+            x: 0; y: 66px; width: parent.width; height: 88px;
+            Text { x: 14px; y: 12px; text: "按钮样式"; color: Theme.ink; font-weight: 600; }
+            Segment {
+                enabled: !root.confirming;
+                x: 14px; y: 42px; width: parent.width - 28px;
+                labels: ["中性", "深色", "青蓝"]; selected: root.style-index;
+                picked(index) => { root.style-index = index; }
+            }
+        }
+        CheckRow {
+            enabled: !root.confirming;
+            x: 0; y: 168px; width: parent.width; label: "显示图标名称"; checked: root.show-label;
+            toggled => { root.show-label = !root.show-label; }
+        }
+    }
+
+    // Try pressing the large button and changing its scale and surface.
+    preview := MenuPanel {
+        x: 286px; y: 60px; width: parent.width - self.x - 16px; height: 244px;
+        if root.show-grid : Rectangle {
+            width: parent.width - 24px; height: 174px; y: 12px; clip: true;
+            for i in 17 : Rectangle {
+                x: (parent.width - 1px) / 2 + (i - 8) * 20px; width: 1px; height: parent.height;
+                background: Theme.rail; opacity: 0.6;
+            }
+            for i in 9 : Rectangle {
+                y: (parent.height - 1px) / 2 + (i - 4) * 20px; width: parent.width; height: 1px;
+                background: Theme.rail; opacity: 0.6;
+            }
+        }
+        IconButton {
+            enabled: !root.confirming;
+            y: 99px - self.height / 2; width: root.scale-percent * 1px; height: self.width;
+            icon: root.item.glyph; icon-size: self.width / 2; label: root.item.title;
+            kind: root.style-index; ink: root.style-index == 0 ? Theme.icon : #fff;
+            clicked => { root.presses += 1; }
+        }
+        if root.show-label : Text {
+            y: 192px; text: "Icons." + root.item.key; font-size: 15px; font-weight: 700;
+            color: Theme.ink; horizontal-alignment: center;
+        }
+        Text {
+            y: 216px; text: root.presses == 0 ? "点击预览按钮" : "已点击 " + root.presses + " 次";
+            color: Theme.muted; horizontal-alignment: center;
+        }
+    }
+    Rectangle {
+        x: preview.x; y: 316px; width: preview.width; height: 76px;
+        Text { x: 0; y: 4px; text: "缩放"; color: Theme.ink; }
+        SeekBar {
+            enabled: !root.confirming;
+            x: 50px; y: 0; width: parent.width - 114px; maximum: 100; label: "预览缩放";
+            value: root.scale-percent - 50;
+            changed(value, done) => { root.scale-percent = 50 + round(value); }
+        }
+        Text { x: parent.width - 48px; y: 4px; width: 48px; text: root.scale-percent + "%";
+            color: Theme.ink; horizontal-alignment: right; }
+        TextButton {
+            enabled: !root.confirming;
+            x: 0; y: 44px; width: 68px; height: 28px;
+            text: "恢复默认"; hover-pill: true;
+            clicked => { root.confirming = true; }
+        }
+        RoundIcon {
+            enabled: !root.confirming;
+            x: parent.width - 126px; y: 46px; icon: Icons.back; label: "上一个图标";
+            clicked => {
+                root.selected-index = root.selected-index == 0 ? root.samples.length - 1 : root.selected-index - 1;
+                root.presses = 0;
+            }
+        }
+        PillButton {
+            enabled: !root.confirming;
+            x: parent.width - 88px; y: 42px; width: 88px; height: 30px;
+            text: "下一个图标"; kind: 1;
+            clicked => {
+                root.selected-index = root.selected-index == root.samples.length - 1 ? 0 : root.selected-index + 1;
+                root.presses = 0;
+            }
+        }
+    }
+
+    if root.confirming : DialogCard {
+        title: "恢复默认预览？"; card-w: 294px; card-h: 140px;
+        card-x: (root.width - self.card-w) / 2; card-y: (root.height - self.card-h) / 2;
+        dismissed => { root.confirming = false; }
+        Text { x: 16px; y: 48px; text: "重置图标、缩放和外观，保留当前主题。"; color: Theme.muted; }
+        PillButton {
+            x: 116px; y: 94px; width: 74px; height: 28px; text: "取消";
+            clicked => { root.confirming = false; }
+        }
+        PillButton {
+            x: 202px; y: 94px; width: 74px; height: 28px; text: "恢复"; kind: 2;
+            clicked => { root.reset-preview(); }
+        }
+    }
+}

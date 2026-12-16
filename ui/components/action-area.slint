@@ -1,0 +1,27 @@
+import { Theme } from "../theme.slint";
+
+// Keep pointer, keyboard activation and the focus ring on the same hit area.
+export component ActionArea inherits TouchArea {
+    in property <length> radius: 4px;
+    out property <bool> has-focus: keys.has-focus;
+    mouse-cursor: root.enabled ? pointer : default;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        x: 0; width: 0;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if root.enabled && (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if root.has-focus && root.enabled : Rectangle {
+        width: parent.width; height: parent.height;
+        border-radius: root.radius;
+        border-width: 1px;
+        border-color: Theme.signal;
+    }
+}

@@ -1,0 +1,43 @@
+import { Theme } from "../theme.slint";
+
+// 弹窗遮罩与卡片外壳。
+export component DialogCard inherits Rectangle {
+    in property <string> title;
+    in property <length> card-x: max(0px, (self.width - card-w) / 2);
+    in property <length> card-y: max(0px, (self.height - card-h) / 2);
+    in property <length> card-w: min(276px, max(0px, self.width - 24px));
+    in property <length> card-h: min(132px, max(0px, self.height - 24px));
+    callback dismissed();
+    callback card-clicked();
+    in property <color> scrim: #00000055;
+    background: root.scrim;
+    // The host disables background controls during modal use.
+    forward-focus: keys;
+    init => { if root.visible { keys.focus(); } }
+    changed visible => { if root.visible { keys.focus(); } }
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    TouchArea { clicked => { root.dismissed(); } }
+    keys := FocusScope {
+        enabled: root.visible; focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.dismissed(); return accept; }
+            return reject;
+        }
+        x: root.card-x; y: root.card-y; width: root.card-w; height: root.card-h;
+        Rectangle {
+            y: 2px; width: parent.width; height: parent.height; border-radius: 8px;
+            background: Theme.lip;
+        }
+        Rectangle {
+            width: parent.width; height: parent.height; border-radius: 8px;
+            background: Theme.card; border-width: 1px; border-color: Theme.edge;
+            TouchArea { clicked => { root.card-clicked(); } }
+            Text {
+                x: 16px; y: 12px; width: max(0px, parent.width - 32px); height: 20px;
+                text: root.title; color: Theme.ink; font-size: 14px; font-weight: 600; overflow: elide;
+            }
+            @children
+        }
+    }
+}

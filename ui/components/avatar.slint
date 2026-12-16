@@ -1,0 +1,31 @@
+import { Theme } from "../theme.slint";
+
+export component Avatar inherits Rectangle {
+    in property <image> source;
+    in property <string> fallback;
+    in property <string> label: root.fallback;
+    in property <length> size: 30px;
+    width: root.size; height: root.size;
+    accessible-role: image; accessible-label: root.label;
+
+    Rectangle {
+        y: 1px; border-radius: root.size / 2;
+        background: Theme.lip;
+    }
+    Rectangle {
+        border-radius: root.size / 2;
+        background: Theme.btn; border-width: 1px; border-color: Theme.edge;
+        clip: true;
+        if root.source.width > 0 : Image {
+            width: parent.width; height: parent.height;
+            source: root.source; image-fit: cover; accessible-role: none;
+        }
+        if root.source.width == 0 : Text {
+            width: parent.width; height: parent.height;
+            text: root.fallback; color: Theme.ink;
+            font-size: root.size / 2; font-weight: 700; overflow: elide;
+            horizontal-alignment: center; vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

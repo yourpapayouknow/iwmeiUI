@@ -1,0 +1,11 @@
+[package]
+name = "iwmeiui-coverflow"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-only"
+description = "Optional CPU projection and drag physics for the iwmeiUI Slint CoverFlowView"
+repository = "https://github.com/yourpapayouknow/iwmeiUI"
+
+[dependencies]
+slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-18"] }

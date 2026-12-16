@@ -1,0 +1,34 @@
+import { Theme } from "../theme.slint";
+
+// Applications supply their own artwork; without it the copy stays centered.
+export component EmptyState inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <image> illustration;
+    in property <color> illustration-ink: transparent;
+    private property <length> copy-height: root.description == "" ? 25px : 45px;
+    private property <length> art-height: root.illustration.width > 0
+        ? max(0px, min(160px, root.height - root.copy-height - 8px)) : 0px;
+    private property <length> content-top: max(0px,
+        (root.height - root.copy-height - root.art-height - (root.art-height > 0px ? 8px : 0px)) / 2);
+
+    preferred-width: 240px;
+    preferred-height: root.copy-height + (root.illustration.width > 0 ? 168px : 0px);
+    if root.art-height > 0px : Image {
+        y: root.content-top; width: min(parent.width, 200px); height: root.art-height;
+        source: root.illustration; image-fit: contain;
+        colorize: root.illustration-ink; accessible-role: none;
+    }
+    heading := Text {
+        y: root.content-top + (root.art-height > 0px ? root.art-height + 8px : 0px);
+        width: root.width; height: 25px;
+        text: root.title; color: Theme.ink;
+        font-size: 14px; font-weight: 600; overflow: elide;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    if root.description != "" : Text {
+        y: heading.y + heading.height; width: root.width; height: 20px;
+        text: root.description; color: Theme.muted; font-size: 11px; overflow: elide;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+}

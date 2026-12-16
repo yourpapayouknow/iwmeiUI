@@ -1,0 +1,12 @@
+import { TextButton } from "text-button.slint";
+import { Theme } from "../theme.slint";
+
+// A selectable popup row; the owner decides whether selection closes the panel.
+export component MenuRow inherits TextButton {
+    in property <bool> selected;
+    hover-pill: true;
+    ink: root.selected ? Theme.signal : Theme.ink;
+    weight: root.selected ? 600 : 400;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+}

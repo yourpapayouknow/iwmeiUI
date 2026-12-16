@@ -1,0 +1,51 @@
+import { Theme } from "../theme.slint";
+import { ActionArea } from "action-area.slint";
+
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    // 0: neutral, 1: cyan, 2: orange.
+    in property <int> kind: 0;
+    in property <bool> enabled: true;
+    in property <length> size: 11px;
+    in property <int> weight: 600;
+    callback clicked();
+    preferred-width: max(32px, caption.preferred-width + 24px);
+    preferred-height: 28px;
+    vertical-stretch: 0;
+    forward-focus: area;
+    property <bool> down: area.pressed && root.enabled;
+    Rectangle {
+        y: 1.5px; width: parent.width; height: parent.height;
+        border-radius: parent.height / 2;
+        background: root.kind == 1 ? Theme.cyan-lip : root.kind == 2 ? Theme.orange-lip : Theme.lip;
+        opacity: root.down ? 0.4 : 0.85;
+    }
+    Rectangle {
+        y: root.down ? 1px : 0px;
+        width: parent.width; height: parent.height;
+        border-radius: parent.height / 2;
+        background: root.kind == 1 ? Theme.cyan-btn : root.kind == 2 ? Theme.orange : Theme.btn;
+        border-width: 1px;
+        border-color: root.kind == 1 ? Theme.cyan-edge : root.kind == 2 ? Theme.orange-edge : Theme.edge;
+    }
+    caption := Text {
+        accessible-role: none; overflow: elide;
+        width: parent.width; height: parent.height;
+        y: root.down ? 1px : 0px;
+        text: root.text;
+        color: root.kind == 1 ? Theme.on-active : root.kind == 2 ? Theme.on-orange : Theme.ink;
+        opacity: root.enabled ? 1.0 : 0.55;
+        font-size: root.size;
+        font-weight: root.weight;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    area := ActionArea {
+        enabled: root.enabled;
+        radius: root.height / 2;
+        clicked => { root.clicked(); }
+    }
+    accessible-enabled: root.enabled;
+    accessible-role: button; accessible-label: text;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+}

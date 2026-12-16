@@ -1,0 +1,81 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { ActionArea } from "action-area.slint";
+import { RoundIcon } from "round-icon.slint";
+
+// Two-line row with an optional thumbnail, supporting text and independent action.
+export component ListRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> thumbnail;
+    // Leave transparent for photographs; use a theme color for monochrome glyphs.
+    in property <color> thumbnail-ink: transparent;
+    in property <length> thumbnail-padding: 0px;
+    in property <string> detail;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    in property <bool> show-action;
+    in property <image> action-icon: Icons.more;
+    in property <string> action-label: "More";
+    callback clicked();
+    callback action-clicked();
+
+    private property <length> start: root.thumbnail.width > 0 ? 48px : 12px;
+    private property <length> end: root.show-action ? 38px : 12px;
+    private property <length> text-width: max(0px, root.width - root.start - root.end
+        - (root.detail == "" ? 0px : extra.width + 8px));
+
+    preferred-width: 336px; height: 46px;
+    opacity: enabled ? 1 : 0.45;
+    forward-focus: main;
+    accessible-role: list-item;
+    accessible-enabled: root.enabled; accessible-item-selected: root.active;
+    accessible-label: root.title + (root.subtitle == "" ? "" : ", " + root.subtitle)
+        + (root.detail == "" ? "" : ", " + root.detail);
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Rectangle { y: 3px; height: 40px; border-radius: 8px; background: Theme.lip; }
+    Rectangle {
+        y: 2px; height: 40px; border-radius: 8px;
+        background: root.active ? Theme.card-selected : (main.has-hover ? Theme.hover : Theme.card);
+        border-width: 1px; border-color: root.active ? Theme.edge-selected : Theme.edge;
+        if root.thumbnail.width > 0 : Rectangle {
+            x: 4px; y: 2px; width: 36px; height: 36px;
+            border-radius: 10px; border-width: 1px; border-color: Theme.edge; clip: true;
+            Image {
+                width: parent.width - 2 * clamp(root.thumbnail-padding, 0px, parent.width / 2);
+                height: self.width;
+                source: root.thumbnail; image-fit: cover;
+                colorize: root.thumbnail-ink; accessible-role: none;
+            }
+        }
+        Text {
+            x: root.start; y: root.subtitle == "" ? 11px : 3px;
+            width: root.text-width; height: 18px;
+            text: root.title; color: Theme.ink; font-size: 13px; font-weight: 600;
+            vertical-alignment: center; overflow: elide; accessible-role: none;
+        }
+        if root.subtitle != "" : Text {
+            x: root.start; y: 21px; width: root.text-width; height: 15px;
+            text: root.subtitle; color: Theme.muted; font-size: 11px;
+            vertical-alignment: center; overflow: elide; accessible-role: none;
+        }
+        extra := Text {
+            x: root.width - root.end - self.width;
+            width: min(max(0px, (root.width - root.start - root.end) / 2), self.preferred-width);
+            height: parent.height; text: root.detail; color: Theme.muted; font-size: 11px;
+            vertical-alignment: center; overflow: elide; accessible-role: none;
+        }
+        main := ActionArea {
+            x: 0; width: max(0px, parent.width - (root.show-action ? 34px : 0px));
+            enabled: root.enabled; radius: 8px;
+            clicked => { root.clicked(); }
+        }
+        if root.show-action : RoundIcon {
+            x: parent.width - 31px; y: 8px;
+            enabled: root.enabled;
+            icon: root.action-icon; label: root.action-label;
+            clicked => { root.action-clicked(); }
+        }
+    }
+}

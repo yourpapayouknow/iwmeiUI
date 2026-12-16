@@ -1,0 +1,126 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Avatar } from "avatar.slint";
+import { FolderTabs } from "folder-tab.slint";
+import { ActionArea } from "action-area.slint";
+
+component WindowAction inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked();
+
+    width: 24px; height: 28px;
+    forward-focus: button;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Image {
+        width: 14px; height: 14px;
+        source: root.icon;
+        colorize: button.has-hover ? Theme.signal : Theme.icon;
+        accessible-role: none;
+    }
+    button := ActionArea { clicked => { root.clicked(); } }
+}
+
+// A raised home tab and overlapping section tabs. Window operations are
+// requests, not a dependency on any specific OS or native window handle.
+export component WindowHeader inherits Rectangle {
+    in property <string> title;
+    in property <image> avatar;
+    in property <string> fallback;
+    in property <[string]> labels;
+    in property <int> selected: -1;
+    in property <bool> show-window-controls: false;
+    in property <string> minimize-label: "Minimize";
+    in property <string> close-label: "Close";
+    in property <length> title-width: 146px;
+    callback home-clicked();
+    callback picked(int);
+    callback drag-requested();
+    callback minimize-requested();
+    callback close-requested();
+
+    private property <length> controls: show-window-controls ? 48px : 0px;
+    private property <length> min-tabs: labels.length > 0 ? labels.length * 24px + 20px : 0px;
+    preferred-width: max(360px, title-width + labels.length * 52px + controls + 20px);
+    min-width: 80px + min-tabs + controls;
+    height: 42px;
+    background: Theme.header;
+    accessible-role: window-title-bar;
+    accessible-label: root.title;
+
+    if root.labels.length > 0 : FolderTabs {
+        x: home.width - 4px;
+        width: max(0px, root.width - self.x - root.controls);
+        labels: root.labels;
+        selected: root.selected;
+        picked(i) => { root.picked(i); }
+    }
+    home := Rectangle {
+        x: 0; y: 0;
+        width: max(80px, min(root.title-width, root.width - root.min-tabs - root.controls));
+        height: 44px;
+        z: root.selected < 0 ? 1 : 0;
+        accessible-role: tab;
+        accessible-label: root.title;
+        accessible-item-selected: root.selected < 0;
+        accessible-action-default => { root.home-clicked(); }
+        forward-focus: identity;
+
+        Path {
+            x: 0; width: parent.width + 12px; height: parent.height;
+            viewbox-width: 158; viewbox-height: 44;
+            fill: root.selected < 0 ? Theme.bg : Theme.tab;
+            commands: "M0 44V10Q0 0 10 0H128Q139 0 142 12L150 36Q152 44 158 44Z";
+        }
+        Path {
+            x: 0; width: parent.width + 12px; height: parent.height;
+            viewbox-width: 158; viewbox-height: 44;
+            fill: transparent; stroke: Theme.edge; stroke-width: 0.8px;
+            commands: "M0.5 44V10Q0.5 0.5 10 0.5H128Q139 0.5 142 12L150 36Q152 43.5 158 43.5";
+        }
+        Avatar {
+            x: 8px; y: 7px;
+            source: root.avatar;
+            fallback: root.fallback;
+            label: root.title;
+        }
+        Text {
+            x: 46px; y: 10px; width: max(0px, parent.width - 54px); height: 24px;
+            text: root.title; color: Theme.ink; font-size: 13px; font-weight: 600;
+            overflow: elide; vertical-alignment: center; accessible-role: none;
+        }
+        identity := ActionArea {
+            private property <bool> did-drag;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    self.did-drag = false;
+                } else if event.kind == PointerEventKind.cancel {
+                    self.did-drag = false;
+                }
+            }
+            moved => {
+                if self.pressed && !self.did-drag
+                    && (abs(self.mouse-x - self.pressed-x) > 3px || abs(self.mouse-y - self.pressed-y) > 3px) {
+                    self.did-drag = true;
+                    root.drag-requested();
+                }
+            }
+            clicked => {
+                if !self.did-drag { root.home-clicked(); }
+                self.did-drag = false;
+            }
+        }
+    }
+    if root.show-window-controls : WindowAction {
+        x: root.width - 48px; y: 14px;
+        icon: Icons.minimize; label: root.minimize-label;
+        clicked => { root.minimize-requested(); }
+    }
+    if root.show-window-controls : WindowAction {
+        x: root.width - 24px; y: 14px;
+        icon: Icons.close; label: root.close-label;
+        clicked => { root.close-requested(); }
+    }
+}

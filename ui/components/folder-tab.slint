@@ -1,0 +1,85 @@
+import { Theme } from "../theme.slint";
+
+import { ActionArea } from "action-area.slint";
+// Position relative to the host, not the width of a particular title bar.
+export component FolderTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <int> index;
+    in property <bool> enabled: true;
+    in property <length> origin-x: 0px;
+    in property <length> origin-y: 0px;
+    in property <length> step: 52px;
+    in property <length> tab-width: 64px;
+    callback clicked();
+    forward-focus: area;
+    opacity: enabled ? 1 : 0.55;
+    property <float> lift: selected ? 1 : 0;
+    animate lift { duration: 180ms; easing: ease-in-out; }
+    x: origin-x + index * step - lift * 4px;
+    y: origin-y - lift * 9px;
+    width: max(24px, tab-width) + lift * 8px;
+    height: 28px + lift * 11px;
+    // 路径无底边且下探。
+    Path {
+        width: parent.width; height: parent.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        fill: root.selected ? Theme.bg : Theme.tab;
+        MoveTo { x: 0; y: root.height / 1px; }
+        LineTo { x: 0; y: 6; }
+        CubicTo { control-1-x: 0; control-1-y: 2.7; control-2-x: 2.7; control-2-y: 0; x: 6; y: 0; }
+        LineTo { x: root.width / 1px - 20; y: 0; }
+        CubicTo { control-1-x: root.width / 1px - 16; control-1-y: 0; control-2-x: root.width / 1px - 15; control-2-y: 2; x: root.width / 1px - 13; y: 6; }
+        LineTo { x: root.width / 1px - 4; y: root.height / 1px - 5; }
+        CubicTo { control-1-x: root.width / 1px - 3; control-1-y: root.height / 1px - 2; control-2-x: root.width / 1px - 2; control-2-y: root.height / 1px; x: root.width / 1px; y: root.height / 1px; }
+        Close {}
+    }
+    Path {
+        width: parent.width; height: parent.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        fill: transparent; stroke: Theme.edge; stroke-width: 0.8px;
+        MoveTo { x: 0.5; y: root.height / 1px; }
+        LineTo { x: 0.5; y: 6; }
+        CubicTo { control-1-x: 0.5; control-1-y: 2.7; control-2-x: 2.7; control-2-y: 0.5; x: 6; y: 0.5; }
+        LineTo { x: root.width / 1px - 20; y: 0.5; }
+        CubicTo { control-1-x: root.width / 1px - 16; control-1-y: 0.5; control-2-x: root.width / 1px - 15; control-2-y: 2; x: root.width / 1px - 13; y: 6; }
+        LineTo { x: root.width / 1px - 4; y: root.height / 1px - 5; }
+    }
+    Text {
+        x: 6px; y: 0px; width: round((parent.width - 14px)/1px)*1px; height: round((parent.height - 2px)/1px)*1px;
+        text: root.text; overflow: elide; color: root.selected ? Theme.ink : Theme.muted;
+        font-size: root.selected ? 13px : 12px; font-weight: root.selected ? 700 : 400;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    area := ActionArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    accessible-enabled: root.enabled;
+    accessible-role: tab; accessible-label: text; accessible-item-selected: selected;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+}
+
+// Overlap adjacent tabs, raising the selected tab above the others.
+// Provide at least 24 logical px per label plus the slanted edge.
+export component FolderTabs inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> selected: 0;
+    in property <bool> enabled: true;
+    callback picked(int);
+    accessible-role: tab-list;
+    accessible-enabled: root.enabled;
+    preferred-width: root.labels.length * 52px + 20px;
+    min-width: root.labels.length * 24px + 20px;
+    height: 42px;
+    property <length> pitch: max(0px, self.width - 20px) / max(1, self.labels.length);
+    for label[i] in root.labels : FolderTab {
+        text: label;
+        index: i;
+        enabled: root.enabled;
+        origin-x: 4px;
+        origin-y: 14px;
+        step: root.pitch;
+        tab-width: root.pitch + 12px;
+        selected: root.selected == i;
+        z: self.selected ? root.labels.length + 1 : root.labels.length - i;
+        clicked => { root.picked(i); }
+    }
+}

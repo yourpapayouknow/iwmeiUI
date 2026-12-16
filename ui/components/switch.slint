@@ -1,0 +1,39 @@
+import { Theme } from "../theme.slint";
+import { ActionArea } from "action-area.slint";
+
+export component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    forward-focus: area;
+    opacity: root.enabled ? 1 : 0.45;
+    in property <string> label;
+    in property <string> tip: "";
+    callback toggled();
+    width: 40px; height: 22px; border-radius: 11px;
+    background: root.checked ? Theme.cyan-btn : Theme.rail;
+    border-width: 1px;
+    border-color: root.checked ? Theme.cyan-lip : Theme.rail-edge;
+    Rectangle {
+        x: root.checked ? 19px : 1px; y: 2px; width: 20px; height: 20px; border-radius: 10px;
+        background: root.checked ? Theme.cyan-lip : Theme.lip;
+        animate x { duration: 120ms; easing: ease-in-out; }
+    }
+    Rectangle {
+        x: root.checked ? 19px : 1px; y: 1px; width: 20px; height: 20px; border-radius: 10px;
+        background: Theme.thumb; border-width: 1px; border-color: Theme.thumb-edge;
+        animate x { duration: 120ms; easing: ease-in-out; }
+    }
+    area := ActionArea {
+        enabled: root.enabled; radius: root.height / 2;
+        clicked => { root.toggled(); }
+        if root.tip != "" : Tooltip {
+            Rectangle {
+                width: 150px; height: 24px; background: Theme.card; border-radius: 4px; border-width: 1px; border-color: Theme.edge;
+                Text { text: root.tip; color: Theme.ink; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+            }
+        }
+    }
+    accessible-enabled: root.enabled; accessible-checkable: true;
+    accessible-role: switch; accessible-label: label; accessible-checked: checked;
+    accessible-action-default => { if root.enabled { root.toggled(); } }
+}

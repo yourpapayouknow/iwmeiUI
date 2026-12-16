@@ -1,0 +1,43 @@
+import { Theme } from "../theme.slint";
+
+// The host owns the trailing control. Give it a slot without covering the label.
+export component SettingsRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> detail;
+    in property <length> control-width: 40px;
+
+    private property <length> start: root.icon.width > 0 ? 43px : 12px;
+    private property <length> text-width: max(0px, controls.x - root.start - 8px);
+    preferred-width: 336px;
+    preferred-height: 44px;
+    vertical-stretch: 0;
+
+    Rectangle { y: 1.5px; border-radius: 8px; background: Theme.lip; }
+    Rectangle {
+        border-radius: 8px; background: Theme.card;
+        border-width: 1px; border-color: Theme.edge;
+    }
+    if root.icon.width > 0 : Image {
+        x: 12px; width: 20px; height: 20px;
+        source: root.icon; colorize: Theme.icon; accessible-role: none;
+    }
+    Text {
+        x: root.start; width: root.text-width; height: 20px;
+        y: (root.height - self.height) / 2 - (root.detail == "" ? 0px : 8px);
+        text: root.label; font-size: 13px; font-weight: 600;
+        color: Theme.ink; vertical-alignment: center; overflow: elide;
+    }
+    if root.detail != "" : Text {
+        x: root.start; y: root.height / 2 + 2px;
+        width: root.text-width; height: 15px;
+        text: root.detail; font-size: 10px; color: Theme.muted;
+        vertical-alignment: center; overflow: elide;
+    }
+    controls := Rectangle {
+        x: root.width - self.width - 12px; y: 0;
+        width: max(0px, min(root.control-width, root.width - root.start - 20px));
+        height: root.height;
+        @children
+    }
+}

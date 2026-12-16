@@ -1,0 +1,141 @@
+Copyright © SixtyFPS GmbH <info@slint.dev>
+SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
+
+i-slint-renderer-software 1.18.1, upstream 372cf0ee5577c3dfec309a45e7b778ba4e81b734.
+Local changes from KoDogMusic 22b26d0fcdae222f594f84c1e2a58474603e2ba1,
+vendor/slint-renderer-software; extracted 2026-12-16.
+Keep Parley text tracking after layout eviction, tune grayscale vector
+glyphs up to 28 physical pixels, and repaint after a physical resize.
+See LICENSES/ for the original Slint terms and ../LICENSES/KoDogMusic.txt
+for the host project's MIT notice. Not a substitute for a font or backend.
+
+diff --git a/lib.rs b/lib.rs
+--- a/lib.rs
++++ b/lib.rs
+@@ -443,6 +443,7 @@
+ ///     in one single buffer
+ pub struct SoftwareRenderer {
+     repaint_buffer_type: Cell<RepaintBufferType>,
++    last_size: Cell<PhysicalSize>,
+     /// This is the area which was dirty on the previous frame.
+     /// Only used if repaint_buffer_type == RepaintBufferType::SwappedBuffers
+     prev_frame_dirty: Cell<DirtyRegion>,
+@@ -463,6 +464,7 @@
+             rotation: Default::default(),
+             rendering_metrics_collector: RenderingMetricsCollector::new("software"),
+             repaint_buffer_type: Default::default(),
++            last_size: Default::default(),
+             #[cfg(feature = "systemfonts")]
+             text_layout_cache: Default::default(),
+         }
+@@ -623,29 +625,32 @@
+         window_inner
+             .draw_contents(|components, post_render| {
+                 let logical_size = (size.cast() / factor).cast();
++                let resized = self.last_size.replace(size) != size;
+
+-                match self.repaint_buffer_type.get() {
+-                    RepaintBufferType::NewBuffer => {
+-                        renderer.dirty_region = LogicalRect::from_size(logical_size).into();
+-                        self.partial_rendering_state.clear_cache();
+-                    }
+-                    RepaintBufferType::ReusedBuffer => {
+-                        self.partial_rendering_state.apply_dirty_region(
+-                            &mut renderer,
+-                            components,
+-                            logical_size,
+-                            None,
+-                        );
+-                    }
+-                    RepaintBufferType::SwappedBuffers => {
+-                        let dirty_region_for_this_frame =
++                if resized || self.repaint_buffer_type.get() == RepaintBufferType::NewBuffer {
++                    renderer.dirty_region = LogicalRect::from_size(logical_size).into();
++                    self.partial_rendering_state.clear_cache();
++                } else {
++                    match self.repaint_buffer_type.get() {
++                        RepaintBufferType::NewBuffer => unreachable!(),
++                        RepaintBufferType::ReusedBuffer => {
+                             self.partial_rendering_state.apply_dirty_region(
+                                 &mut renderer,
+                                 components,
+                                 logical_size,
+-                                Some(self.prev_frame_dirty.take()),
++                                None,
+                             );
+-                        self.prev_frame_dirty.set(dirty_region_for_this_frame);
++                        }
++                        RepaintBufferType::SwappedBuffers => {
++                            let dirty_region_for_this_frame =
++                                self.partial_rendering_state.apply_dirty_region(
++                                    &mut renderer,
++                                    components,
++                                    logical_size,
++                                    Some(self.prev_frame_dirty.take()),
++                                );
++                            self.prev_frame_dirty.set(dirty_region_for_this_frame);
++                        }
+                     }
+                 }
+
+@@ -684,7 +689,7 @@
+                     );
+                 }
+
+-                let partial = self.repaint_buffer_type.get() != RepaintBufferType::NewBuffer;
++                let partial = !resized && self.repaint_buffer_type.get() != RepaintBufferType::NewBuffer;
+                 for (component, origin) in components {
+                     if let Some(component) = ItemTreeWeak::upgrade(component) {
+                         i_slint_core::item_rendering::render_component_items(
+@@ -2810,6 +2815,8 @@
+
+         #[cfg(feature = "systemfonts")]
+         if uses_parley(&font) {
++            // Keep the draw dependency when a shaping-cache entry is evicted.
++            let _ = text.text();
+             drop(font_ctx);
+             sharedparley::draw_text(self, text, Some(self_rc), size, Some(self.text_layout_cache));
+             return;
+
+diff --git a/fonts/vectorfont.rs b/fonts/vectorfont.rs
+--- a/fonts/vectorfont.rs
++++ b/fonts/vectorfont.rs
+@@ -28,6 +28,15 @@
+ /// UI text sizes while keeping the glyph cache small.
+ pub(crate) const SUBPIXEL_BIN_COUNT: i32 = 4;
+
++/// DirectWrite-style gamma 0.74 stem-contrast lookup table for small grayscale UI glyphs.
++static STEM_GAMMA_LUT: std::sync::LazyLock<[u8; 256]> = std::sync::LazyLock::new(|| {
++    let mut lut = [0u8; 256];
++    for (i, slot) in lut.iter_mut().enumerate() {
++        *slot = ((i as f32 / 255.0).powf(0.74) * 255.0).round() as u8;
++    }
++    lut
++});
++
+ /// Cache key includes blob id, font index, pixel size, glyph id, a hash of normalized
+ /// variation coordinates (so different variable font instances produce distinct cache
+ /// entries) and the horizontal sub-pixel bin.
+@@ -202,12 +211,21 @@
+                 let mut scaler = ctx
+                     .builder(font_ref)
+                     .size(self.pixel_size.get() as f32)
++                    // Match parley's unhinted fractional layout to avoid ClearType bytecode distortion on grayscale CJK text.
++                    .hint(false)
+                     .normalized_coords(&self.normalized_coords)
+                     .build();
+-                let image = swash::scale::Render::new(&[swash::scale::Source::Outline])
++                let mut image = swash::scale::Render::new(&[swash::scale::Source::Outline])
+                     .format(swash::zeno::Format::Alpha)
+                     .offset(swash::zeno::Vector::new(subpixel_offset_x, 0.0))
+                     .render(&mut scaler, glyph_id.get())?;
+
++                if self.pixel_size.get() <= 28 {
++                    for a in &mut image.data {
++                        if *a > 0 && *a < 255 {
++                            *a = STEM_GAMMA_LUT[*a as usize];
++                        }
++                    }
++                }
+                 let placement = image.placement;
+                 let alpha_map: Rc<[u8]> = image.data.into();

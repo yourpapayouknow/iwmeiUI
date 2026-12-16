@@ -1,0 +1,35 @@
+import { Icons } from "../icons.slint";
+import { Theme } from "../theme.slint";
+import { ActionArea } from "action-area.slint";
+
+export component CheckRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    opacity: root.enabled ? 1 : 0.45;
+    forward-focus: row-ta;
+    preferred-width: caption.preferred-width + 36px;
+    callback toggled();
+    height: 32px;
+    Rectangle {
+        width: parent.width; height: 31px;
+        background: row-ta.has-hover ? Theme.hover : transparent;
+        border-radius: 4px;
+        Rectangle {
+            x: 6px; y: 7px; width: 17px; height: 17px; border-radius: 4px;
+            background: root.checked ? Theme.cyan-btn : Theme.rail;
+            border-width: 1px; border-color: root.checked ? Theme.cyan-edge : Theme.rail-edge;
+            if root.checked : Image { x: 2px; y: 2px; width: 13px; height: 13px; source: Icons.check; accessible-role: none; colorize: Theme.thumb; }
+        }
+        caption := Text {
+            x: 30px; y: 0px; width: max(0px, parent.width - 36px); height: 31px;
+            text: root.label; color: Theme.ink; font-size: 12px;
+            vertical-alignment: center; overflow: elide; accessible-role: none;
+        }
+        row-ta := ActionArea { enabled: root.enabled; clicked => { root.toggled(); } }
+    }
+    accessible-role: checkbox; accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checkable: true; accessible-checked: root.checked;
+    accessible-action-default => { if root.enabled { root.toggled(); } }
+}
